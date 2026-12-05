@@ -90,7 +90,8 @@ const STEPS: Step[] = [
     body: (
       <>
         Ponle un título al mapa pulsando en <i>Mapa sin nombre</i>. Se guarda solo. En la app de
-        Google Maps del móvil lo encontrarás en <b>Guardados → Mapas</b>.
+        Google Maps del móvil lo encontrarás en <b>Guardados → Mapas</b>. Al tocar una parcela
+        verás el enlace <b>Cómo llegar</b>, que te lleva hasta ella con el GPS.
       </>
     ),
     shots: [{ src: imgResultado, alt: "Parcelas importadas en My Maps con su nombre encima" }],

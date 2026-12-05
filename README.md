@@ -14,7 +14,9 @@ verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx
   hasta la parcela.
 - Consultas en cola con un máximo de **4 peticiones simultáneas** y progreso discreto en la barra.
 - **Mapa** (react-leaflet, cargado con `ssr: false`): satélite Esri World Imagery u OpenStreetMap,
-  interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos.
+  interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos y
+  un botón **Cómo llegar** (ruta en Google Maps hasta un punto interior de la parcela). El mismo
+  enlace va en la descripción de cada parcela del KML; My Maps lo muestra como enlace pulsable.
 - **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso,
   con capturas reales, la importación en Google My Maps (`src/assets/help/`).
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
