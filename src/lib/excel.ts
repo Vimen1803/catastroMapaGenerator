@@ -1,5 +1,5 @@
 /**
- * Importación y exportación de Excel/CSV en el navegador.
+ * Importación y exportación de Excel en el navegador.
  * ExcelJS se carga bajo demanda para no penalizar la carga inicial.
  */
 import type { ImportRow, ParcelResult } from "./types";
@@ -135,69 +135,25 @@ export function rowsFromTable(table: string[][]): ImportRow[] {
   return table.flat().flatMap((cell) => extractRefsFromText(cell).map((ref) => ({ ref })));
 }
 
-/** Parser CSV mínimo con comillas y detección de separador (; , o tabulador). */
-export function parseCsv(text: string): string[][] {
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
-  const sep = [";", "\t", ","].reduce((best, s) =>
-    firstLine.split(s).length > firstLine.split(best).length ? s : best,
-  );
-
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === sep) {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += c;
-  }
-  if (cell || row.length) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows;
-}
-
-/** Lee un .xlsx, .csv o .txt y devuelve las filas con sus metadatos. */
+/** Lee un Excel (.xlsx) y devuelve las filas con sus metadatos. */
 export async function readImportFile(file: File): Promise<ImportRow[]> {
-  const name = file.name.toLowerCase();
-
-  if (name.endsWith(".xlsx")) {
-    const { default: ExcelJS } = await import("exceljs");
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(await file.arrayBuffer());
-    const all: ImportRow[] = [];
-    wb.eachSheet((sheet) => {
-      const table: string[][] = [];
-      sheet.eachRow({ includeEmpty: false }, (row) => {
-        const cells: string[] = [];
-        for (let c = 1; c <= row.cellCount; c++) cells.push(row.getCell(c).text ?? "");
-        table.push(cells);
-      });
-      all.push(...rowsFromTable(table));
-    });
-    return all;
+  if (!file.name.toLowerCase().endsWith(".xlsx")) {
+    throw new Error("solo se admiten archivos Excel (.xlsx)");
   }
-
-  let text = await file.text();
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // BOM
-  return rowsFromTable(parseCsv(text));
+  const { default: ExcelJS } = await import("exceljs");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await file.arrayBuffer());
+  const all: ImportRow[] = [];
+  wb.eachSheet((sheet) => {
+    const table: string[][] = [];
+    sheet.eachRow({ includeEmpty: false }, (row) => {
+      const cells: string[] = [];
+      for (let c = 1; c <= row.cellCount; c++) cells.push(row.getCell(c).text ?? "");
+      table.push(cells);
+    });
+    all.push(...rowsFromTable(table));
+  });
+  return all;
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

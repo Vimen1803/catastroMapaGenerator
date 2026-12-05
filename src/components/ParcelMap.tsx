@@ -27,8 +27,6 @@ interface Props {
   parcels: LoadedParcel[];
   selected: string | null;
   onSelect: (id: string) => void;
-  /** Cambia el token para encuadrar todas las parcelas. */
-  fitToken: number;
   /** Cambia el token para centrar una parcela concreta. */
   focus: FocusRequest;
 }
@@ -40,21 +38,9 @@ const SPAIN_CENTER: L.LatLngTuple = [40.2, -3.6];
 const boundsOf = (parcels: LoadedParcel[]) =>
   L.geoJSON(parcels.map((p) => p.data.feature)).getBounds();
 
-function MapController({
-  parcels,
-  fitToken,
-  focus,
-}: Pick<Props, "parcels" | "fitToken" | "focus">) {
+function MapController({ parcels, focus }: Pick<Props, "parcels" | "focus">) {
   const map = useMap();
-  const lastFit = useRef(0);
   const lastFocus = useRef(0);
-
-  useEffect(() => {
-    if (fitToken === lastFit.current || !parcels.length) return;
-    lastFit.current = fitToken;
-    const b = boundsOf(parcels);
-    if (b.isValid()) map.flyToBounds(b, { padding: [40, 40], maxZoom: 18, duration: 0.8 });
-  }, [fitToken, parcels, map]);
 
   useEffect(() => {
     if (focus.token === lastFocus.current || !focus.id) return;
@@ -94,7 +80,7 @@ function Labels({ parcels }: { parcels: LoadedParcel[] }) {
 const fmt = (n: number, d: number) =>
   n.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export default function ParcelMap({ parcels, selected, onSelect, fitToken, focus }: Props) {
+export default function ParcelMap({ parcels, selected, onSelect, focus }: Props) {
   const [base, setBase] = useState<BaseLayer>("satellite");
   const [labels, setLabels] = useState(true);
 
@@ -120,7 +106,7 @@ export default function ParcelMap({ parcels, selected, onSelect, fitToken, focus
         )}
 
         <ScaleControl position="bottomleft" imperial={false} />
-        <MapController parcels={parcels} fitToken={fitToken} focus={focus} />
+        <MapController parcels={parcels} focus={focus} />
 
         {parcels.map((p) => {
           const isSel = p.id === selected;

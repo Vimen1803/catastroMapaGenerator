@@ -16,7 +16,8 @@ import type {
   ParcelResult,
 } from "@/lib/types";
 import type { FocusRequest } from "./ParcelMap";
-import ParcelTable from "./ParcelTable";
+import HelpModal from "./HelpModal";
+import ParcelTable, { fmtHa } from "./ParcelTable";
 
 const ParcelMap = dynamic(() => import("./ParcelMap"), {
   ssr: false,
@@ -61,11 +62,11 @@ export default function CatastroApp() {
   const [rows, setRows] = useState<ParcelResult[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useState<FocusRequest>({ id: null, token: 0 });
-  const [fitToken, setFitToken] = useState(0);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -92,6 +93,12 @@ export default function CatastroApp() {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...update } : r)));
   }, []);
 
+  /** Selecciona una parcela y vuela hasta ella (clic en fila o carga automática). */
+  const selectRow = useCallback((id: string) => {
+    setSelected(id);
+    setFocus((f) => ({ id, token: f.token + 1 }));
+  }, []);
+
   const query = useCallback(
     async (ids: string[]) => {
       if (!ids.length) return;
@@ -100,6 +107,23 @@ export default function CatastroApp() {
       setRunning(true);
       setProgress({ done: 0, total: ids.length });
 
+      // Vuelo automático a la primera parcela del lote (en orden de lista) en cuanto
+      // se carga, sin esperar al resto. Si la primera falla, se pasa a la siguiente.
+      const outcome = new Map<string, "ok" | "error">();
+      let focused = false;
+      const focusFirstLoaded = () => {
+        if (focused) return;
+        for (const id of ids) {
+          const o = outcome.get(id);
+          if (o === undefined) return; // aún sin respuesta: esperar
+          if (o === "ok") {
+            focused = true;
+            selectRow(id);
+            return;
+          }
+        }
+      };
+
       await runQueue(
         ids,
         async (id) => {
@@ -107,14 +131,19 @@ export default function CatastroApp() {
           try {
             const data = await fetchParcel(id, controller.signal);
             patch(id, { status: "ok", data, error: undefined });
+            outcome.set(id, "ok");
           } catch (err) {
             const aborted = controller.signal.aborted;
+            outcome.set(id, "error");
             patch(id, {
               status: aborted ? "pending" : "error",
               error: aborted ? undefined : err instanceof Error ? err.message : String(err),
             });
           } finally {
-            if (!controller.signal.aborted) setProgress((p) => ({ ...p, done: p.done + 1 }));
+            if (!controller.signal.aborted) {
+              setProgress((p) => ({ ...p, done: p.done + 1 }));
+              focusFirstLoaded();
+            }
           }
         },
         { concurrency: CONCURRENCY, signal: controller.signal },
@@ -122,9 +151,8 @@ export default function CatastroApp() {
 
       setRunning(false);
       abortRef.current = null;
-      setFitToken((t) => t + 1);
     },
-    [patch],
+    [patch, selectRow],
   );
 
   /** Suma filas a la tabla activa sin duplicar y lanza las consultas nuevas. */
@@ -200,12 +228,6 @@ export default function CatastroApp() {
     }
   };
 
-  /** Clic en una fila: selecciona y vuela hasta la parcela. */
-  const selectRow = useCallback((id: string) => {
-    setSelected(id);
-    setFocus((f) => ({ id, token: f.token + 1 }));
-  }, []);
-
   /** Clic en un polígono: selecciona y desplaza la tabla hasta su fila. */
   const selectFromMap = useCallback((id: string) => {
     setSelected(id);
@@ -248,6 +270,7 @@ export default function CatastroApp() {
   };
 
   const pct = progress.total ? (progress.done / progress.total) * 100 : 0;
+  const totalHa = parcels.reduce((s, p) => s + p.data.areaHa, 0);
 
   return (
     <div className="flex h-dvh flex-col bg-canvas text-ink">
@@ -259,10 +282,9 @@ export default function CatastroApp() {
           <h1 className="truncate text-[15px] font-semibold tracking-tight">Visor catastral</h1>
         </div>
 
-        {progress.total > 0 && (
+        {running && (
           <span className="font-mono text-xs text-ink-2 tabular-nums" aria-live="polite">
-            {running ? "Consultando " : "Completado "}
-            {progress.done}/{progress.total}
+            Consultando {progress.done}/{progress.total}
           </span>
         )}
         {running && (
@@ -275,24 +297,13 @@ export default function CatastroApp() {
           </button>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={exportExcel}
-            disabled={!rows.length || exporting}
-            className="rounded border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {exporting ? "Generando…" : "Descargar Excel"}
-          </button>
-          <button
-            type="button"
-            onClick={exportKml}
-            disabled={!parcels.length}
-            className="rounded border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Descargar KML
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setHelpOpen(true)}
+          className="ml-auto shrink-0 text-sm font-medium text-accent underline decoration-green-700/30 underline-offset-4 hover:decoration-green-700"
+        >
+          ¿Cómo subir a Google Maps?
+        </button>
 
         {/* Progreso discreto */}
         <div className="absolute inset-x-0 -bottom-px h-0.5">
@@ -316,12 +327,12 @@ export default function CatastroApp() {
                 onClick={() => fileRef.current?.click()}
                 className="shrink-0 rounded border border-line px-3 text-sm font-medium text-ink hover:border-slate-400"
               >
-                Subir Excel / CSV
+                Subir Excel
               </button>
               <input
                 ref={fileRef}
                 type="file"
-                accept=".xlsx,.csv,.txt"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="hidden"
                 onChange={(e) => onFile(e.target.files?.[0])}
               />
@@ -354,8 +365,8 @@ export default function CatastroApp() {
                 <span className={notice.tone === "error" ? "text-red-700" : ""}>{notice.text}</span>
               ) : (
                 <span>
-                  Referencias de 14 o 20 caracteres. El Excel admite columnas Nombre, Cultivo, Notas y
-                  Color.
+                  Excel (.xlsx) con columna de Referencia Catastral y, opcionalmente, Nombre, Cultivo,
+                  Notas y Color.
                 </span>
               )}
               {!rows.length && !text && (
@@ -379,6 +390,34 @@ export default function CatastroApp() {
             onRemove={remove}
             onRetry={retry}
           />
+
+          {/* Resumen y descargas */}
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 py-2.5">
+            <span className="text-xs text-ink-2">
+              {rows.length} {rows.length === 1 ? "parcela" : "parcelas"} · {parcels.length}{" "}
+              cargadas · Total{" "}
+              <span className="font-mono font-medium text-ink tabular-nums">{fmtHa(totalHa)}</span>{" "}
+              ha
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={exportExcel}
+                disabled={!rows.length || exporting}
+                className="rounded border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {exporting ? "Generando…" : "Descargar Excel"}
+              </button>
+              <button
+                type="button"
+                onClick={exportKml}
+                disabled={!parcels.length}
+                className="rounded border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Descargar KML
+              </button>
+            </div>
+          </div>
         </section>
 
         {/* Panel derecho: mapa */}
@@ -387,11 +426,12 @@ export default function CatastroApp() {
             parcels={parcels}
             selected={selected}
             onSelect={selectFromMap}
-            fitToken={fitToken}
             focus={focus}
           />
         </main>
       </div>
+
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

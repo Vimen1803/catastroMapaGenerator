@@ -25,6 +25,8 @@ const STATUS_DOT: Record<ParcelResult["status"], string> = {
   error: "bg-red-700",
 };
 
+export { fmtHa };
+
 export default function ParcelTable({
   rows,
   selected,
@@ -34,9 +36,6 @@ export default function ParcelTable({
   onRemove,
   onRetry,
 }: Props) {
-  const totalHa = rows.reduce((s, r) => s + (r.data?.areaHa ?? 0), 0);
-  const loaded = rows.filter((r) => r.status === "ok").length;
-
   if (!rows.length) {
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-ink-2">
@@ -86,15 +85,6 @@ export default function ParcelTable({
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="flex shrink-0 items-center justify-between border-t border-line bg-white px-3 py-2 text-xs text-ink-2">
-        <span>
-          {rows.length} {rows.length === 1 ? "parcela" : "parcelas"} · {loaded} cargadas
-        </span>
-        <span>
-          Total <span className="font-mono font-medium text-ink tabular-nums">{fmtHa(totalHa)}</span>{" "}
-          ha
-        </span>
       </div>
     </div>
   );

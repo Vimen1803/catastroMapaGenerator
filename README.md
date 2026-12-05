@@ -5,15 +5,18 @@ verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx
 
 ## Funcionalidades
 
-- **Flujo acumulativo**: sube un Excel/CSV guardado previamente (se detectan automáticamente la
+- **Flujo acumulativo**: sube un Excel (.xlsx) guardado previamente (se detectan automáticamente la
   columna de Referencia Catastral y las opcionales Nombre, Cultivo, Notas y Color) y/o pega
-  referencias a mano (líneas, comas o espacios). Todo se suma a la tabla activa sin duplicados.
+  referencias a mano (líneas, comas o espacios). Todo se suma a la tabla activa sin duplicados y el
+  mapa vuela automáticamente a la primera parcela cargada del lote.
 - **Tabla editable**: estado (Cargada, Cargando, Pendiente, Error), Nombre (vacío = usa la
   referencia), Cultivo, Notas, color del polígono y eliminar fila. Al pulsar una fila el mapa vuela
   hasta la parcela.
 - Consultas en cola con un máximo de **4 peticiones simultáneas** y progreso discreto en la barra.
 - **Mapa** (react-leaflet, cargado con `ssr: false`): satélite Esri World Imagery u OpenStreetMap,
   interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos.
+- **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso la
+  importación en Google My Maps.
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
   - *Polígonos de Parcelas*: polígonos con su color, nombre y metadatos en la descripción.
   - *Etiquetas de Parcelas*: un punto por parcela con icono invisible (`scale 0`). En My Maps,
@@ -72,11 +75,12 @@ src/
   lib/gml.ts                  Parser GML, ejes, reproyección, área y etiqueta
   lib/refcat.ts               Normalización de referencias
   lib/kml.ts                  Generador KML
-  lib/excel.ts                Exportación/importación Excel y CSV (ExcelJS bajo demanda)
+  lib/excel.ts                Exportación/importación Excel (ExcelJS bajo demanda)
   lib/colors.ts               Paleta y conversión de colores a KML
   lib/queue.ts                Cola con concurrencia limitada
   components/CatastroApp.tsx  Interfaz principal (estado, cola, exportaciones)
   components/ParcelTable.tsx  Tabla editable
+  components/HelpModal.tsx    Modal de ayuda para Google My Maps
   components/ParcelMap.tsx    Mapa Leaflet (solo cliente)
 ```
 
