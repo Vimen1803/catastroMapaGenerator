@@ -162,7 +162,8 @@ async function boot() {
     startServer(port);
     await waitForServer(origin, START_TIMEOUT_MS);
     guardNavigation(win, origin);
-    await win.loadURL(origin);
+    // "/" es la landing de descarga de la web; el visor vive en /visor.
+    await win.loadURL(`${origin}/visor`);
   } catch (err) {
     dialog.showErrorBox(
       APP_NAME,

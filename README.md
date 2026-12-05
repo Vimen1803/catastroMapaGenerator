@@ -3,6 +3,15 @@
 Aplicación Next.js para consultar parcelas del **Catastro español** por referencia catastral,
 verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx)**.
 
+- **Web** (https://catastrogenerator.vercel.app/): solo la *landing* de descarga (`src/app/page.tsx`).
+- **App de escritorio** (Windows, portable): el visor completo en `/visor` y el proxy `/api/catastro`.
+  Se descarga desde la landing; el enlace apunta al ZIP de la última release
+  (`src/lib/release.ts`, actualízalo al publicar otra versión).
+
+El visor y la API usan las extensiones `.desktop.tsx` / `.desktop.ts`: `next.config.ts` solo las
+incluye en `pageExtensions` con `DESKTOP_BUILD=1` o en `next dev`, así que el build de Vercel no los
+contiene.
+
 ## Funcionalidades
 
 - **Flujo acumulativo**: sube un Excel (.xlsx) guardado previamente (se detectan automáticamente la
@@ -61,12 +70,13 @@ geometría en `[lon, lat]`, la superficie geodésica en hectáreas, el centroide
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # landing en http://localhost:3000 y visor en http://localhost:3000/visor
 npm run build    # compilación de producción
 npm run lint
 ```
 
-Despliegue: listo para Vercel sin configuración adicional (no requiere variables de entorno).
+Despliegue: listo para Vercel sin configuración adicional (no requiere variables de entorno). El
+build web solo genera la landing.
 
 ### Sin conexión
 
@@ -80,7 +90,7 @@ el mapa recarga sus teselas.
 `desktop/` empaqueta la misma app con Electron en un **ZIP portable, sin instalador**: se
 descomprime en cualquier carpeta o pendrive y se abre `Visor catastral.exe`. Dentro va el servidor
 Next autónomo (`output: "standalone"`), que arranca en un puerto libre de `127.0.0.1` y hace de
-proxy al Catastro igual que en la web. La caché de Chromium va a la carpeta temporal, no a
+proxy al Catastro; la ventana abre `/visor`. La caché de Chromium va a la carpeta temporal, no a
 `%APPDATA%`.
 
 ```bash
@@ -98,7 +108,10 @@ de todas formas» (lo explica `desktop/LEEME.txt`, incluido en el ZIP).
 
 ```
 src/
-  app/api/catastro/route.ts   Route Handler (proxy WFS + formatos)
+  app/page.tsx                Landing de descarga (única página de la web)
+  app/visor/page.desktop.tsx  Visor (solo escritorio y next dev)
+  app/api/catastro/route.desktop.ts  Route Handler: proxy WFS + formatos (ídem)
+  lib/release.ts              Versión y enlace del ZIP de la última release
   lib/catastro.ts             Cliente del WFS (servidor)
   lib/gml.ts                  Parser GML, ejes, reproyección, área y etiqueta
   lib/refcat.ts               Normalización de referencias
