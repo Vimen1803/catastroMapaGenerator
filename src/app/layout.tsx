@@ -1,30 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
   title: "Visor catastral · KML y Excel",
   description:
-    "Consulta parcelas del Catastro español por referencia catastral, visualízalas en el mapa y exporta a KML, Excel o GeoJSON.",
+    "Gestiona parcelas del Catastro español: consúltalas por referencia catastral, visualízalas sobre satélite y exporta a KML (Google My Maps) y Excel.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1c1917",
+  themeColor: "#FFFFFF",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="es" className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}>
       <body className="h-full">{children}</body>
     </html>
   );

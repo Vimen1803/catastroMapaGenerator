@@ -37,7 +37,17 @@ export interface ParcelData {
 
 export type ParcelStatus = "pending" | "loading" | "ok" | "error";
 
-export interface ParcelResult {
+/** Metadatos editables por el usuario. */
+export interface ParcelMeta {
+  /** Nombre libre; si está vacío se usa la referencia catastral. */
+  name: string;
+  crop: string;
+  notes: string;
+  /** Color del polígono en formato #RRGGBB. */
+  color: string;
+}
+
+export interface ParcelResult extends ParcelMeta {
   /** Clave estable (referencia de 14 o el texto limpio si no es válida). */
   id: string;
   /** Texto original introducido por el usuario. */
@@ -47,6 +57,17 @@ export interface ParcelResult {
   status: ParcelStatus;
   error?: string;
   data?: ParcelData;
+}
+
+/** Parcela cargada lista para pintar o exportar. */
+export interface LoadedParcel extends ParcelMeta {
+  id: string;
+  data: ParcelData;
+}
+
+/** Fila importada de un Excel/CSV o pegada a mano. */
+export interface ImportRow extends Partial<ParcelMeta> {
+  ref: string;
 }
 
 export interface CatastroErrorBody {

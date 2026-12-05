@@ -1,16 +1,32 @@
 /**
- * Exportación e importación de Excel en el navegador (ExcelJS se carga
- * bajo demanda para no penalizar la carga inicial).
+ * Importación y exportación de Excel/CSV en el navegador.
+ * ExcelJS se carga bajo demanda para no penalizar la carga inicial.
  */
-import type { ParcelResult } from "./types";
-import { extractRefsFromText, parseRefList, sedeUrl } from "./refcat";
+import type { ImportRow, ParcelResult } from "./types";
+import { normalizeColor } from "./colors";
+import { cleanRef, extractRefsFromText } from "./refcat";
 
-const STATUS_LABEL: Record<ParcelResult["status"], string> = {
+export const STATUS_LABEL: Record<ParcelResult["status"], string> = {
   pending: "Pendiente",
-  loading: "Consultando",
-  ok: "OK",
+  loading: "Cargando",
+  ok: "Cargada",
   error: "Error",
 };
+
+/* ------------------------------------------------------------------ */
+/* Exportación                                                         */
+/* ------------------------------------------------------------------ */
+export const EXPORT_COLUMNS = [
+  "Referencia Catastral",
+  "Nombre",
+  "Cultivo",
+  "Notas",
+  "Color",
+  "Superficie_ha",
+  "Latitud_Centroide",
+  "Longitud_Centroide",
+  "Estado",
+] as const;
 
 export async function buildExcel(results: ParcelResult[]): Promise<Blob> {
   const { default: ExcelJS } = await import("exceljs");
@@ -19,60 +35,40 @@ export async function buildExcel(results: ParcelResult[]): Promise<Blob> {
   wb.created = new Date();
 
   const ws = wb.addWorksheet("Parcelas", { views: [{ state: "frozen", ySplit: 1 }] });
-  ws.columns = [
-    { header: "Referencia introducida", key: "input", width: 26 },
-    { header: "Ref. catastral (14)", key: "refcat", width: 18 },
-    { header: "Estado", key: "status", width: 11 },
-    { header: "Superficie calculada (ha)", key: "areaHa", width: 15, style: { numFmt: "0.0000" } },
-    { header: "Superficie catastral (m²)", key: "areaM2", width: 15, style: { numFmt: "#,##0" } },
-    { header: "Centroide lat", key: "cLat", width: 13, style: { numFmt: "0.000000" } },
-    { header: "Centroide lon", key: "cLon", width: 13, style: { numFmt: "0.000000" } },
-    { header: "Etiqueta lat", key: "lLat", width: 13, style: { numFmt: "0.000000" } },
-    { header: "Etiqueta lon", key: "lLon", width: 13, style: { numFmt: "0.000000" } },
-    { header: "Polígonos", key: "polys", width: 10 },
-    { header: "Huecos", key: "holes", width: 9 },
-    { header: "Sede Electrónica", key: "sede", width: 22 },
-    { header: "Error", key: "error", width: 50 },
-  ];
+  const widths = [20, 24, 16, 36, 10, 13, 17, 18, 11];
+  ws.columns = EXPORT_COLUMNS.map((header, i) => ({ header, key: header, width: widths[i] }));
+  ws.getColumn("Superficie_ha").numFmt = "0.0000";
+  ws.getColumn("Latitud_Centroide").numFmt = "0.000000";
+  ws.getColumn("Longitud_Centroide").numFmt = "0.000000";
 
   for (const r of results) {
     const d = r.data;
     const row = ws.addRow({
-      input: r.input,
-      refcat: r.refcat,
-      status: STATUS_LABEL[r.status],
-      areaHa: d?.areaHa,
-      areaM2: d?.areaOfficialM2 ?? undefined,
-      cLat: d?.centroid[1],
-      cLon: d?.centroid[0],
-      lLat: d?.labelPoint[1],
-      lLon: d?.labelPoint[0],
-      polys: d?.polygonCount,
-      holes: d?.holeCount,
-      sede: { text: "Abrir ficha", hyperlink: sedeUrl(r.refcat) },
-      error: r.error ?? "",
+      "Referencia Catastral": r.status === "error" && !d ? r.input : r.refcat,
+      Nombre: r.name,
+      Cultivo: r.crop,
+      Notas: r.notes,
+      Color: r.color,
+      Superficie_ha: d?.areaHa ?? null,
+      Latitud_Centroide: d?.centroid[1] ?? null,
+      Longitud_Centroide: d?.centroid[0] ?? null,
+      Estado: STATUS_LABEL[r.status],
     });
-    row.getCell("sede").font = { color: { argb: "FF1D4ED8" }, underline: true };
-    if (r.status === "error") row.getCell("status").font = { color: { argb: "FFB91C1C" }, bold: true };
-  }
-
-  const okRows = results.filter((r) => r.status === "ok").length;
-  if (okRows) {
-    const total = ws.addRow({
-      input: "TOTAL",
-      areaHa: results.reduce((s, r) => s + (r.data?.areaHa ?? 0), 0),
-      areaM2: results.reduce((s, r) => s + (r.data?.areaOfficialM2 ?? 0), 0),
-    });
-    total.font = { bold: true };
-    total.border = { top: { style: "thin" } };
+    const color = normalizeColor(r.color);
+    if (color) {
+      row.getCell("Color").fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: `FF${color.slice(1)}` },
+      };
+    }
   }
 
   const header = ws.getRow(1);
-  header.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C1917" } };
-  header.alignment = { vertical: "middle", wrapText: true };
-  header.height = 30;
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
+  header.font = { bold: true, color: { argb: "FF0F172A" } };
+  header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+  header.border = { bottom: { style: "thin", color: { argb: "FFCBD5E1" } } };
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: EXPORT_COLUMNS.length } };
 
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], {
@@ -80,30 +76,128 @@ export async function buildExcel(results: ParcelResult[]): Promise<Blob> {
   });
 }
 
-/** Lee referencias desde .xlsx, .csv o .txt. Devuelve las cadenas originales. */
-export async function readRefsFromFile(file: File): Promise<string[]> {
+/* ------------------------------------------------------------------ */
+/* Importación                                                         */
+/* ------------------------------------------------------------------ */
+type Field = "ref" | "name" | "crop" | "notes" | "color";
+
+const norm = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+/** Identifica la columna por su cabecera. */
+function headerField(text: string): Field | null {
+  const h = norm(text);
+  if (!h) return null;
+  if (/referencia|refcat|catastral|^rc$|^ref$/.test(h)) return "ref";
+  if (/^(nombre|name|denominacion|paraje|finca)/.test(h)) return "name";
+  if (/^(cultivo|crop|aprovechamiento)/.test(h)) return "crop";
+  if (/^(nota|observ|comentario)/.test(h)) return "notes";
+  if (/^(color|colour)/.test(h)) return "color";
+  return null;
+}
+
+/** Convierte una tabla (filas × celdas de texto) en filas de importación. */
+export function rowsFromTable(table: string[][]): ImportRow[] {
+  // 1) Buscar la fila de cabeceras entre las primeras 20.
+  for (let h = 0; h < Math.min(table.length, 20); h++) {
+    const map = new Map<Field, number>();
+    table[h].forEach((cell, i) => {
+      const f = headerField(cell);
+      if (f && !map.has(f)) map.set(f, i);
+    });
+    const refCol = map.get("ref");
+    if (refCol === undefined) continue;
+
+    const get = (row: string[], f: Field) => {
+      const i = map.get(f);
+      return i === undefined ? undefined : (row[i] ?? "").trim();
+    };
+    const out: ImportRow[] = [];
+    for (const row of table.slice(h + 1)) {
+      const ref = (row[refCol] ?? "").trim();
+      if (!cleanRef(ref)) continue;
+      out.push({
+        ref,
+        name: get(row, "name"),
+        crop: get(row, "crop"),
+        notes: get(row, "notes"),
+        color: normalizeColor(get(row, "color")) ?? undefined,
+      });
+    }
+    return out;
+  }
+
+  // 2) Sin cabeceras reconocibles: buscar referencias en cualquier celda.
+  return table.flat().flatMap((cell) => extractRefsFromText(cell).map((ref) => ({ ref })));
+}
+
+/** Parser CSV mínimo con comillas y detección de separador (; , o tabulador). */
+export function parseCsv(text: string): string[][] {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const sep = [";", "\t", ","].reduce((best, s) =>
+    firstLine.split(s).length > firstLine.split(best).length ? s : best,
+  );
+
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === sep) {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Lee un .xlsx, .csv o .txt y devuelve las filas con sus metadatos. */
+export async function readImportFile(file: File): Promise<ImportRow[]> {
   const name = file.name.toLowerCase();
 
   if (name.endsWith(".xlsx")) {
     const { default: ExcelJS } = await import("exceljs");
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());
-    const refs: string[] = [];
+    const all: ImportRow[] = [];
     wb.eachSheet((sheet) => {
-      sheet.eachRow((row) => {
-        row.eachCell((cell) => {
-          const text = cell.text?.trim();
-          if (text) refs.push(...extractRefsFromText(text));
-        });
+      const table: string[][] = [];
+      sheet.eachRow({ includeEmpty: false }, (row) => {
+        const cells: string[] = [];
+        for (let c = 1; c <= row.cellCount; c++) cells.push(row.getCell(c).text ?? "");
+        table.push(cells);
       });
+      all.push(...rowsFromTable(table));
     });
-    return refs;
+    return all;
   }
 
-  const text = await file.text();
-  return parseRefList(text)
-    .filter((r) => r.refcat)
-    .map((r) => r.input);
+  let text = await file.text();
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // BOM
+  return rowsFromTable(parseCsv(text));
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

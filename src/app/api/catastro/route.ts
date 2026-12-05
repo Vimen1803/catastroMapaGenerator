@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getParcel } from "@/lib/catastro";
+import { DEFAULT_COLOR } from "@/lib/colors";
 import { CatastroServiceError } from "@/lib/gml";
 import { buildKml } from "@/lib/kml";
 import { normalizeRefcat } from "@/lib/refcat";
@@ -30,7 +31,15 @@ export async function GET(request: NextRequest) {
     const parcel = await getParcel(ref.refcat);
 
     if (format === "kml") {
-      return new NextResponse(buildKml([parcel], `Parcela ${parcel.refcat}`), {
+      const loaded = {
+        id: parcel.refcat,
+        data: parcel,
+        name: "",
+        crop: "",
+        notes: "",
+        color: DEFAULT_COLOR,
+      };
+      return new NextResponse(buildKml([loaded], `Parcela ${parcel.refcat}`), {
         headers: {
           "Content-Type": "application/vnd.google-earth.kml+xml; charset=utf-8",
           "Content-Disposition": `inline; filename="${parcel.refcat}.kml"`,

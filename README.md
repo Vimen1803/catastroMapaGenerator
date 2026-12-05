@@ -1,22 +1,26 @@
 # Visor catastral · KML y Excel
 
 Aplicación Next.js para consultar parcelas del **Catastro español** por referencia catastral,
-verlas sobre ortofoto PNOA y exportarlas a **KML**, **Excel (.xlsx)** y **GeoJSON**.
+verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx)**.
 
 ## Funcionalidades
 
-- Pega referencias (una por línea, o separadas por comas / punto y coma) o importa un
-  `.xlsx`, `.csv` o `.txt`. Se aceptan referencias de 14 o 20 caracteres, con o sin espacios.
-- Consultas en cola con un máximo de **4 peticiones simultáneas**, progreso en la barra
-  superior, botón para detener y reintento individual de las que fallen.
-- Mapa Leaflet con ortofoto PNOA, mapa base IGN, OpenStreetMap y la capa WMS del parcelario
-  catastral; etiquetas que siempre caen dentro de la parcela.
-- Exportación:
-  - **KML**: un Placemark por parcela con sus polígonos (incluidos huecos interiores), el punto
-    de etiqueta, la superficie y un enlace a la Sede Electrónica.
-  - **Excel**: referencia, estado, superficie calculada (ha) y catastral (m²), centroide, punto
-    de etiqueta, nº de recintos y huecos, enlace a la ficha y errores.
-  - **GeoJSON**: `FeatureCollection` RFC 7946.
+- **Flujo acumulativo**: sube un Excel/CSV guardado previamente (se detectan automáticamente la
+  columna de Referencia Catastral y las opcionales Nombre, Cultivo, Notas y Color) y/o pega
+  referencias a mano (líneas, comas o espacios). Todo se suma a la tabla activa sin duplicados.
+- **Tabla editable**: estado (Cargada, Cargando, Pendiente, Error), Nombre (vacío = usa la
+  referencia), Cultivo, Notas, color del polígono y eliminar fila. Al pulsar una fila el mapa vuela
+  hasta la parcela.
+- Consultas en cola con un máximo de **4 peticiones simultáneas** y progreso discreto en la barra.
+- **Mapa** (react-leaflet, cargado con `ssr: false`): satélite Esri World Imagery u OpenStreetMap,
+  interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos.
+- **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
+  - *Polígonos de Parcelas*: polígonos con su color, nombre y metadatos en la descripción.
+  - *Etiquetas de Parcelas*: un punto por parcela con icono invisible (`scale 0`). En My Maps,
+    en la capa importada, elige **Establecer etiquetas → Nombre** para ver el nombre encima de
+    cada parcela.
+- **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
+  Color, Superficie_ha, Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
 
 ## API
 
@@ -68,10 +72,12 @@ src/
   lib/gml.ts                  Parser GML, ejes, reproyección, área y etiqueta
   lib/refcat.ts               Normalización de referencias
   lib/kml.ts                  Generador KML
-  lib/excel.ts                Exportación/importación Excel (ExcelJS bajo demanda)
+  lib/excel.ts                Exportación/importación Excel y CSV (ExcelJS bajo demanda)
+  lib/colors.ts               Paleta y conversión de colores a KML
   lib/queue.ts                Cola con concurrencia limitada
-  components/CatastroApp.tsx  Interfaz principal
+  components/CatastroApp.tsx  Interfaz principal (estado, cola, exportaciones)
+  components/ParcelTable.tsx  Tabla editable
   components/ParcelMap.tsx    Mapa Leaflet (solo cliente)
 ```
 
-Datos: © Dirección General del Catastro. Ortofoto: PNOA © SCNE / IGN.
+Datos: © Dirección General del Catastro. Imágenes satélite: © Esri, Maxar, Earthstar Geographics.
