@@ -43,8 +43,6 @@ next-env.d.ts
 # claude code (configuración local)
 /.claude/
 
-# app de escritorio (generados)
-/desktop/node_modules/
-/desktop/server/
-/desktop/release/
-/desktop/icon.png
+# app de escritorio (Tauri, generados)
+/src-tauri/target/
+/src-tauri/gen/

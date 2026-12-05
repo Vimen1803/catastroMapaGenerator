@@ -2,14 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getParcel } from "@/lib/catastro";
 import { DEFAULT_COLOR } from "@/lib/colors";
 import { NetworkError, useConnection } from "@/lib/connection";
+import { guardDesktopClose } from "@/lib/desktop";
 import { buildExcel, downloadBlob, readImportFile } from "@/lib/excel";
+import { CatastroServiceError } from "@/lib/gml";
 import { buildKml } from "@/lib/kml";
 import { runQueue } from "@/lib/queue";
 import { cleanRef, normalizeRefcat, parseRefList } from "@/lib/refcat";
 import type {
-  CatastroErrorBody,
   ImportRow,
   LoadedParcel,
   ParcelData,
@@ -33,27 +35,24 @@ const ParcelMap = dynamic(() => import("./ParcelMap"), {
 const CONCURRENCY = 4;
 const EXAMPLE = "50900A00100001, 9872023VH5797S0001WX, 38023A00100001";
 
+/** Consulta directa al WFS del Catastro, con un reintento para fallos transitorios. */
 async function fetchParcel(refcat: string, signal: AbortSignal): Promise<ParcelData> {
+  const ref = normalizeRefcat(refcat);
+  if (!ref.refcat) throw new Error(ref.error ?? "Referencia no válida");
   for (let attempt = 0; ; attempt++) {
-    let res: Response;
     try {
-      res = await fetch(`/api/catastro?refcat=${encodeURIComponent(refcat)}`, { signal });
+      return await getParcel(ref.refcat, signal);
     } catch (err) {
-      // fetch solo rechaza por red (o por cancelación).
       if (signal.aborted) throw err;
-      throw new NetworkError();
+      const status = err instanceof CatastroServiceError ? err.status : 500;
+      if (status >= 500 && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      // 504: no se pudo llegar al Catastro (sin red o tiempo agotado).
+      if (status === 504) throw new NetworkError(err instanceof Error ? err.message : undefined);
+      throw err;
     }
-    const body = (await res.json().catch(() => null)) as ParcelData | CatastroErrorBody | null;
-    if (res.ok && body && "feature" in body) return body;
-    const message = (body && "error" in body && body.error) || `HTTP ${res.status}`;
-    // Un reintento para fallos transitorios del servicio (5xx).
-    if (res.status >= 500 && attempt === 0) {
-      await new Promise((r) => setTimeout(r, 800));
-      continue;
-    }
-    // 504: el servidor no pudo llegar al Catastro (sin red o tiempo agotado).
-    if (res.status === 504) throw new NetworkError(message);
-    throw new Error(message);
   }
 }
 
@@ -182,6 +181,9 @@ export default function CatastroApp() {
     void query(ids);
   }, [reconnects, query]);
   const networkPending = rows.filter((r) => r.status === "error" && r.network).length;
+
+  // App de escritorio: cerrar la ventana no dispara beforeunload; se pregunta aparte.
+  useEffect(() => guardDesktopClose(() => rowsRef.current.length > 0), []);
 
   /** Suma filas a la tabla activa sin duplicar y lanza las consultas nuevas. */
   const addRows = useCallback(

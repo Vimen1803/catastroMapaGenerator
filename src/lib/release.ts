@@ -1,6 +1,10 @@
-/** Última versión publicada de la app de escritorio (GitHub Releases). */
+/**
+ * App de escritorio publicada en GitHub Releases. El ejecutable se sube siempre
+ * con el mismo nombre (VisorCatastral.exe), así que el enlace `latest/download`
+ * apunta a la última versión; al publicar otra, actualiza solo versión y tamaño.
+ */
 export const RELEASE = {
-  version: "1.0.0",
-  sizeMB: 140,
-  url: "https://github.com/Vimen1803/catastroMapaGenerator/releases/download/v1.0.0/VisorCatastral-1.0.0-portable-win-x64.zip",
+  version: "1.1.0",
+  size: "4,5 MB",
+  url: "https://github.com/Vimen1803/catastroMapaGenerator/releases/latest/download/VisorCatastral.exe",
 } as const;

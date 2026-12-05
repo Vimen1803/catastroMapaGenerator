@@ -45,16 +45,16 @@ const FEATURES = [
 
 const STEPS = [
   {
-    title: "Descarga el archivo ZIP",
-    text: `Pulsa «Descargar para Windows» (${RELEASE.sizeMB} MB).`,
+    title: "Descarga el programa",
+    text: `Pulsa «Descargar para Windows». Es un único archivo de ${RELEASE.size}.`,
   },
   {
-    title: "Descomprímelo",
-    text: "Clic derecho sobre el archivo → «Extraer todo». Puedes dejar la carpeta en el escritorio o en un pendrive.",
+    title: "Ábrelo con doble clic",
+    text: "No hay que instalar ni descomprimir nada: se abre al momento.",
   },
   {
-    title: "Abre «Visor catastral»",
-    text: "Doble clic en Visor catastral.exe, dentro de la carpeta. No hay que instalar nada.",
+    title: "Guárdalo donde quieras",
+    text: "Puedes moverlo al escritorio o llevarlo en un pendrive. Funciona igual desde cualquier sitio.",
   },
 ];
 
@@ -92,7 +92,7 @@ export default function Landing() {
             <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
               <DownloadButton />
               <span className="text-sm text-ink-2">
-                Versión {RELEASE.version} · {RELEASE.sizeMB} MB
+                Versión {RELEASE.version} · {RELEASE.size}
                 <br />
                 Windows 10 y 11 (64 bits)
               </span>
@@ -164,7 +164,7 @@ export default function Landing() {
           <div className="mt-12 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
             <DownloadButton />
             <p className="text-sm text-ink-2">
-              Necesita conexión a internet. Para borrarlo, elimina la carpeta: no deja nada instalado.
+              Necesita conexión a internet. Para borrarlo, elimina el archivo: no deja nada instalado.
             </p>
           </div>
         </section>

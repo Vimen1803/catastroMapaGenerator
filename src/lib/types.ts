@@ -14,7 +14,7 @@ export interface ParcelProperties {
 
 export type ParcelFeature = Feature<Polygon | MultiPolygon, ParcelProperties>;
 
-/** Datos de una parcela ya normalizados, tal y como los devuelve /api/catastro. */
+/** Datos de una parcela ya normalizados, tal y como los devuelve getParcel(). */
 export interface ParcelData {
   refcat: string;
   label: string | null;
@@ -72,7 +72,3 @@ export interface ImportRow extends Partial<ParcelMeta> {
   ref: string;
 }
 
-export interface CatastroErrorBody {
-  error: string;
-  refcat?: string;
-}

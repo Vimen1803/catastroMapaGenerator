@@ -4,13 +4,12 @@ Aplicación Next.js para consultar parcelas del **Catastro español** por refere
 verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx)**.
 
 - **Web** (https://catastrogenerator.vercel.app/): solo la *landing* de descarga (`src/app/page.tsx`).
-- **App de escritorio** (Windows, portable): el visor completo en `/visor` y el proxy `/api/catastro`.
-  Se descarga desde la landing; el enlace apunta al ZIP de la última release
-  (`src/lib/release.ts`, actualízalo al publicar otra versión).
+- **App de escritorio** (Windows, un solo `.exe` portable hecho con Tauri): el visor completo en
+  `/visor`. Se descarga desde la landing con `releases/latest/download/VisorCatastral.exe`: sube
+  siempre el ejecutable con ese nombre y actualiza versión y tamaño en `src/lib/release.ts`.
 
-El visor y la API usan las extensiones `.desktop.tsx` / `.desktop.ts`: `next.config.ts` solo las
-incluye en `pageExtensions` con `DESKTOP_BUILD=1` o en `next dev`, así que el build de Vercel no los
-contiene.
+El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `pageExtensions` con
+`DESKTOP_BUILD=1` o en `next dev`, así que el build de Vercel no lo contiene.
 
 ## Funcionalidades
 
@@ -36,22 +35,13 @@ contiene.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
   Color, Superficie_ha, Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
 
-## API
+## Consulta al Catastro
 
-```
-GET /api/catastro?refcat=50900A00100001[&format=json|geojson|kml]
-```
-
-Proxy de servidor al WFS INSPIRE del Catastro (`ovc.catastro.meh.es/INSPIRE/wfsCP.aspx`,
-`STOREDQUERIE_ID=GetParcel`, `srsname=EPSG::4326`). Así se evita el CORS. La respuesta incluye la
-geometría en `[lon, lat]`, la superficie geodésica en hectáreas, el centroide y el punto de etiqueta.
-
-| Código | Significado                                   |
-| ------ | --------------------------------------------- |
-| 200    | Parcela encontrada                            |
-| 400    | Referencia mal formada                        |
-| 404    | El Catastro no encuentra la parcela           |
-| 502/504| Error o tiempo de espera del servicio externo |
+El visor consulta directamente desde el navegador el WFS INSPIRE del Catastro
+(`ovc.catastro.meh.es/INSPIRE/wfsCP.aspx`, `STOREDQUERIE_ID=GetParcel`, `srsname=EPSG::4326`), que
+responde con `Access-Control-Allow-Origin: *`; no hace falta proxy ni servidor (`src/lib/catastro.ts`).
+El GML se convierte a GeoJSON en `[lon, lat]` con superficie geodésica en hectáreas, centroide y
+punto de etiqueta.
 
 ### Detalles del parseo GML
 
@@ -87,32 +77,38 @@ el mapa recarga sus teselas.
 
 ## App de escritorio portable (Windows)
 
-`desktop/` empaqueta la misma app con Electron en un **ZIP portable, sin instalador**: se
-descomprime en cualquier carpeta o pendrive y se abre `Visor catastral.exe`. Dentro va el servidor
-Next autónomo (`output: "standalone"`), que arranca en un puerto libre de `127.0.0.1` y hace de
-proxy al Catastro; la ventana abre `/visor`. La caché de Chromium va a la carpeta temporal, no a
-`%APPDATA%`.
+`src-tauri/` empaqueta el visor con [Tauri](https://tauri.app/) en **un solo `.exe` portable, sin
+instalador**: doble clic y se abre. No lleva Chromium dentro: usa Microsoft Edge WebView2, que viene
+con Windows 11 y Windows 10 actualizado (si falta, la app lo avisa y ofrece la página de descarga de
+Microsoft). Tampoco hay servidor: `DESKTOP_BUILD=1` exporta el sitio como estático (`out/`) y Tauri lo
+incrusta en el ejecutable.
+
+- Los enlaces externos (Cómo llegar, Ficha del Catastro, My Maps) se abren en el navegador del sistema.
+- Al cerrar con parcelas en la tabla pide confirmación con un diálogo nativo (`src/lib/desktop.ts`).
+- La caché de WebView2 va a la carpeta temporal, no a `%LOCALAPPDATA%`.
+
+Requisitos para compilar: [Rust](https://rustup.rs/) y Visual Studio Build Tools con «Desarrollo
+para el escritorio con C++».
 
 ```bash
-npm install            # en la raíz
-npm --prefix desktop install
-npm run desktop        # → desktop/release/VisorCatastral-<versión>-portable-win-x64.zip
+npm install
+npm run desktop:dev    # ventana de la app sobre next dev
+npm run desktop        # → src-tauri/target/release/visor-catastral.exe (~4,5 MB)
 ```
 
-Se eligió ZIP y no el `.exe` de un solo archivo (`portable` de electron-builder) porque este
-descomprime ~390 MB en la carpeta temporal en cada arranque: 50 s frente a 2-4 s desde la carpeta.
 El ejecutable no está firmado: la primera vez Windows SmartScreen pide «Más información → Ejecutar
-de todas formas» (lo explica `desktop/LEEME.txt`, incluido en el ZIP).
+de todas formas».
 
 ## Estructura
 
 ```
+src-tauri/                    App de escritorio (Tauri: main.rs, tauri.conf.json, iconos)
 src/
   app/page.tsx                Landing de descarga (única página de la web)
   app/visor/page.desktop.tsx  Visor (solo escritorio y next dev)
-  app/api/catastro/route.desktop.ts  Route Handler: proxy WFS + formatos (ídem)
-  lib/release.ts              Versión y enlace del ZIP de la última release
-  lib/catastro.ts             Cliente del WFS (servidor)
+  lib/release.ts              Versión, tamaño y enlace del .exe de la última release
+  lib/desktop.ts              Integración con Tauri (confirmar cierre)
+  lib/catastro.ts             Cliente del WFS (navegador)
   lib/gml.ts                  Parser GML, ejes, reproyección, área y etiqueta
   lib/refcat.ts               Normalización de referencias
   lib/kml.ts                  Generador KML

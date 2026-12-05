@@ -5,11 +5,6 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Proceso principal de Electron: CommonJS.
-  {
-    files: ["desktop/**/*.cjs"],
-    rules: { "@typescript-eslint/no-require-imports": "off" },
-  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -17,10 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // App de escritorio: artefactos generados.
-    "desktop/node_modules/**",
-    "desktop/server/**",
-    "desktop/release/**",
+    // App de escritorio (Tauri): artefactos generados.
+    "src-tauri/target/**",
+    "src-tauri/gen/**",
   ]),
 ]);
 
