@@ -15,7 +15,7 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import type { LoadedParcel } from "@/lib/types";
-import { displayName } from "@/lib/kml";
+import { directionsUrl, displayName } from "@/lib/kml";
 import { sedeUrl } from "@/lib/refcat";
 
 export interface FocusRequest {
@@ -157,9 +157,17 @@ export default function ParcelMap({ parcels, selected, onSelect, focus }: Props)
                   <dd className="font-mono text-slate-900">
                     {p.data.centroid[1].toFixed(6)}, {p.data.centroid[0].toFixed(6)}
                   </dd>
-                  <dd className="col-span-2 mt-1">
+                  <dd className="col-span-2 mt-2 flex items-center gap-3">
+                    <a
+                      href={directionsUrl(p.data.labelPoint)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded bg-accent px-2.5 py-1 font-medium !text-white no-underline hover:bg-accent-hover"
+                    >
+                      Cómo llegar
+                    </a>
                     <a href={sedeUrl(p.data.refcat)} target="_blank" rel="noreferrer">
-                      Ficha en la Sede Electrónica
+                      Ficha del Catastro
                     </a>
                   </dd>
                 </dl>

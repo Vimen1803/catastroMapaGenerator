@@ -37,6 +37,13 @@ function polygonKml(rings: Position[][]): string {
 export const displayName = (p: { name: string; data: { refcat: string } }) =>
   p.name.trim() || p.data.refcat;
 
+/**
+ * Ruta en Google Maps hasta un punto de la parcela. Se usa el punto de etiqueta
+ * (siempre dentro del recinto) y no el centroide, que puede caer fuera.
+ */
+export const directionsUrl = ([lon, lat]: Position) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}`;
+
 const styleId = (hex: string) => `poly-${hex.slice(1).toLowerCase()}`;
 
 function polygonStyle(hex: string): string {
@@ -58,6 +65,7 @@ const LABEL_STYLE = [
 function description(p: LoadedParcel): string {
   const row = (k: string, v: string) => `<b>${esc(k)}:</b> ${esc(v)}`;
   return [
+    `<a href="${esc(directionsUrl(p.data.labelPoint))}">Cómo llegar</a>`,
     row("Referencia Catastral", p.data.refcat),
     row("Nombre", displayName(p)),
     row("Cultivo", p.crop),
@@ -105,6 +113,7 @@ function labelPlacemark(p: LoadedParcel): string {
   return [
     `<Placemark>`,
     `<name>${esc(displayName(p))}</name>`,
+    `<description><![CDATA[<a href="${esc(directionsUrl(p.data.labelPoint))}">Cómo llegar</a>]]></description>`,
     `<styleUrl>#etiqueta</styleUrl>`,
     `<Point><coordinates>${lon},${lat},0</coordinates></Point>`,
     `</Placemark>`,
