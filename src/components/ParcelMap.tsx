@@ -29,6 +29,8 @@ interface Props {
   onSelect: (id: string) => void;
   /** Cambia el token para centrar una parcela concreta. */
   focus: FocusRequest;
+  /** Al cambiar, se recargan las teselas (p. ej. al recuperar la conexión). */
+  reloadKey?: number;
 }
 
 type BaseLayer = "satellite" | "map";
@@ -80,7 +82,7 @@ function Labels({ parcels }: { parcels: LoadedParcel[] }) {
 const fmt = (n: number, d: number) =>
   n.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export default function ParcelMap({ parcels, selected, onSelect, focus }: Props) {
+export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKey = 0 }: Props) {
   const [base, setBase] = useState<BaseLayer>("satellite");
   const [labels, setLabels] = useState(true);
 
@@ -89,7 +91,7 @@ export default function ParcelMap({ parcels, selected, onSelect, focus }: Props)
       <MapContainer center={SPAIN_CENTER} zoom={6} className="h-full w-full" zoomControl>
         {base === "satellite" ? (
           <TileLayer
-            key="sat"
+            key={`sat-${reloadKey}`}
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
             attribution="Imágenes © Esri, Maxar, Earthstar Geographics"
             maxZoom={20}
@@ -97,7 +99,7 @@ export default function ParcelMap({ parcels, selected, onSelect, focus }: Props)
           />
         ) : (
           <TileLayer
-            key="osm"
+            key={`osm-${reloadKey}`}
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             maxZoom={20}

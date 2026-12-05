@@ -1,0 +1,17 @@
+VISOR CATASTRAL - versión portable para Windows
+================================================
+
+No necesita instalación.
+
+1. Descomprime esta carpeta donde quieras: el escritorio, Documentos o un pendrive.
+2. Abre "Visor catastral.exe" con doble clic.
+
+La primera vez, Windows puede mostrar "Windows protegió su PC" porque el programa
+no está firmado. Pulsa "Más información" y después "Ejecutar de todas formas".
+
+Necesita conexión a internet para consultar el Catastro y ver el mapa. Si se corta,
+la aplicación lo avisa y vuelve a intentarlo sola; las parcelas de la tabla no se pierden.
+
+Para borrarlo, elimina la carpeta. No deja nada instalado en el ordenador.
+
+Datos: © Dirección General del Catastro. Imágenes satélite: © Esri, Maxar, Earthstar Geographics.

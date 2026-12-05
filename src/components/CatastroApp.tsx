@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_COLOR } from "@/lib/colors";
+import { NetworkError, useConnection } from "@/lib/connection";
 import { buildExcel, downloadBlob, readImportFile } from "@/lib/excel";
 import { buildKml } from "@/lib/kml";
 import { runQueue } from "@/lib/queue";
@@ -16,6 +17,7 @@ import type {
   ParcelResult,
 } from "@/lib/types";
 import type { FocusRequest } from "./ParcelMap";
+import ConnectionBanner from "./ConnectionBanner";
 import HelpModal from "./HelpModal";
 import ParcelTable, { fmtHa } from "./ParcelTable";
 
@@ -33,7 +35,14 @@ const EXAMPLE = "50900A00100001, 9872023VH5797S0001WX, 38023A00100001";
 
 async function fetchParcel(refcat: string, signal: AbortSignal): Promise<ParcelData> {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`/api/catastro?refcat=${encodeURIComponent(refcat)}`, { signal });
+    let res: Response;
+    try {
+      res = await fetch(`/api/catastro?refcat=${encodeURIComponent(refcat)}`, { signal });
+    } catch (err) {
+      // fetch solo rechaza por red (o por cancelación).
+      if (signal.aborted) throw err;
+      throw new NetworkError();
+    }
     const body = (await res.json().catch(() => null)) as ParcelData | CatastroErrorBody | null;
     if (res.ok && body && "feature" in body) return body;
     const message = (body && "error" in body && body.error) || `HTTP ${res.status}`;
@@ -42,6 +51,8 @@ async function fetchParcel(refcat: string, signal: AbortSignal): Promise<ParcelD
       await new Promise((r) => setTimeout(r, 800));
       continue;
     }
+    // 504: el servidor no pudo llegar al Catastro (sin red o tiempo agotado).
+    if (res.status === 504) throw new NetworkError(message);
     throw new Error(message);
   }
 }
@@ -70,6 +81,8 @@ export default function CatastroApp() {
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
+  const connection = useConnection();
+  const { report: reportNetwork, reconnects } = connection;
 
   const parcels = useMemo<LoadedParcel[]>(
     () =>
@@ -127,17 +140,20 @@ export default function CatastroApp() {
       await runQueue(
         ids,
         async (id) => {
-          patch(id, { status: "loading", error: undefined });
+          patch(id, { status: "loading", error: undefined, network: false });
           try {
             const data = await fetchParcel(id, controller.signal);
             patch(id, { status: "ok", data, error: undefined });
             outcome.set(id, "ok");
           } catch (err) {
             const aborted = controller.signal.aborted;
+            const network = !aborted && err instanceof NetworkError;
+            if (network) reportNetwork();
             outcome.set(id, "error");
             patch(id, {
               status: aborted ? "pending" : "error",
               error: aborted ? undefined : err instanceof Error ? err.message : String(err),
+              network,
             });
           } finally {
             if (!controller.signal.aborted) {
@@ -152,8 +168,20 @@ export default function CatastroApp() {
       setRunning(false);
       abortRef.current = null;
     },
-    [patch, selectRow],
+    [patch, selectRow, reportNetwork],
   );
+
+  // Al volver internet se repiten solas las consultas que fallaron por la conexión.
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+  useEffect(() => {
+    if (!reconnects) return;
+    const ids = rowsRef.current.filter((r) => r.status === "error" && r.network).map((r) => r.id);
+    void query(ids);
+  }, [reconnects, query]);
+  const networkPending = rows.filter((r) => r.status === "error" && r.network).length;
 
   /** Suma filas a la tabla activa sin duplicar y lanza las consultas nuevas. */
   const addRows = useCallback(
@@ -314,6 +342,14 @@ export default function CatastroApp() {
         </div>
       </header>
 
+      <ConnectionBanner
+        state={connection.state}
+        countdown={connection.countdown}
+        checking={connection.checking}
+        pending={networkPending}
+        onRetry={() => void connection.retryNow()}
+      />
+
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Panel izquierdo: entrada + tabla */}
         <section
@@ -421,12 +457,13 @@ export default function CatastroApp() {
         </section>
 
         {/* Panel derecho: mapa */}
-        <main className="relative min-h-0 flex-1 max-md:h-[60dvh] md:h-[calc(100dvh-56px)]">
+        <main className="relative min-h-0 flex-1 max-md:h-[60dvh]">
           <ParcelMap
             parcels={parcels}
             selected={selected}
             onSelect={selectFromMap}
             focus={focus}
+            reloadKey={reconnects}
           />
         </main>
       </div>

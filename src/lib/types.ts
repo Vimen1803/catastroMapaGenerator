@@ -56,6 +56,8 @@ export interface ParcelResult extends ParcelMeta {
   refcat: string;
   status: ParcelStatus;
   error?: string;
+  /** El error fue de conexión: se reintenta solo al volver internet. */
+  network?: boolean;
   data?: ParcelData;
 }
 

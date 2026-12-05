@@ -68,6 +68,32 @@ npm run lint
 
 Despliegue: listo para Vercel sin configuración adicional (no requiere variables de entorno).
 
+### Sin conexión
+
+Si se pierde internet, una franja bajo la cabecera lo avisa y reintenta cada 5 s (o al pulsar
+**Reintentar ahora**). La conexión se confirma con una petición real al Catastro y a las teselas,
+no solo con `navigator.onLine`. Al volver, las consultas que fallaron por la red se repiten solas y
+el mapa recarga sus teselas.
+
+## App de escritorio portable (Windows)
+
+`desktop/` empaqueta la misma app con Electron en un **ZIP portable, sin instalador**: se
+descomprime en cualquier carpeta o pendrive y se abre `Visor catastral.exe`. Dentro va el servidor
+Next autónomo (`output: "standalone"`), que arranca en un puerto libre de `127.0.0.1` y hace de
+proxy al Catastro igual que en la web. La caché de Chromium va a la carpeta temporal, no a
+`%APPDATA%`.
+
+```bash
+npm install            # en la raíz
+npm --prefix desktop install
+npm run desktop        # → desktop/release/VisorCatastral-<versión>-portable-win-x64.zip
+```
+
+Se eligió ZIP y no el `.exe` de un solo archivo (`portable` de electron-builder) porque este
+descomprime ~390 MB en la carpeta temporal en cada arranque: 50 s frente a 2-4 s desde la carpeta.
+El ejecutable no está firmado: la primera vez Windows SmartScreen pide «Más información → Ejecutar
+de todas formas» (lo explica `desktop/LEEME.txt`, incluido en el ZIP).
+
 ## Estructura
 
 ```
