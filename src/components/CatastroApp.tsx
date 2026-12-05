@@ -8,6 +8,7 @@ import { NetworkError, useConnection } from "@/lib/connection";
 import { guardDesktopClose } from "@/lib/desktop";
 import { buildExcel, downloadBlob, readImportFile } from "@/lib/excel";
 import { CatastroServiceError } from "@/lib/gml";
+import { autoCrop, autoName, getParcelInfo, getPostalCode } from "@/lib/parcelInfo";
 import { buildKml } from "@/lib/kml";
 import { runQueue } from "@/lib/queue";
 import { cleanRef, normalizeRefcat, parseRefList } from "@/lib/refcat";
@@ -15,6 +16,7 @@ import type {
   ImportRow,
   LoadedParcel,
   ParcelData,
+  ParcelInfo,
   ParcelMeta,
   ParcelResult,
 } from "@/lib/types";
@@ -56,6 +58,22 @@ async function fetchParcel(refcat: string, signal: AbortSignal): Promise<ParcelD
   }
 }
 
+/**
+ * Datos descriptivos (municipio, paraje, cultivos, código postal…). Son
+ * complementarios: si fallan, la parcela se carga igual sin ellos.
+ */
+async function fetchInfo(
+  pending: Promise<ParcelInfo | null>,
+  data: ParcelData,
+  signal: AbortSignal,
+): Promise<ParcelInfo | null> {
+  const info = await pending;
+  if (!info || info.postalCode) return info;
+  // Las rústicas no traen código postal: el de la dirección más cercana.
+  const postalCode = await getPostalCode(data.labelPoint, signal).catch(() => null);
+  return postalCode ? { ...info, postalCode, postalCodeApprox: true } : info;
+}
+
 /** Rellena solo los metadatos vacíos con los importados. */
 function mergeMeta(row: ParcelResult, incoming: ImportRow): ParcelResult {
   return {
@@ -87,7 +105,17 @@ export default function CatastroApp() {
     () =>
       rows.flatMap((r) =>
         r.status === "ok" && r.data
-          ? [{ id: r.id, data: r.data, name: r.name, crop: r.crop, notes: r.notes, color: r.color }]
+          ? [
+              {
+                id: r.id,
+                data: r.data,
+                info: r.info,
+                name: r.name,
+                crop: r.crop,
+                notes: r.notes,
+                color: r.color,
+              },
+            ]
           : [],
       ),
     [rows],
@@ -141,8 +169,30 @@ export default function CatastroApp() {
         async (id) => {
           patch(id, { status: "loading", error: undefined, network: false });
           try {
+            const ref = normalizeRefcat(id).refcat;
+            // En paralelo a la geometría: datos descriptivos del Catastro.
+            const pendingInfo = ref
+              ? getParcelInfo(ref, controller.signal).catch(() => null)
+              : Promise.resolve(null);
             const data = await fetchParcel(id, controller.signal);
-            patch(id, { status: "ok", data, error: undefined });
+            const info = await fetchInfo(pendingInfo, data, controller.signal);
+            if (controller.signal.aborted) throw new DOMException("Cancelado", "AbortError");
+            // Nombre y cultivo automáticos, sin pisar lo que ya haya escrito o importado.
+            setRows((prev) =>
+              prev.map((r) =>
+                r.id === id
+                  ? {
+                      ...r,
+                      status: "ok",
+                      data,
+                      info,
+                      error: undefined,
+                      name: r.name || autoName(info),
+                      crop: r.crop || autoCrop(info),
+                    }
+                  : r,
+              ),
+            );
             outcome.set(id, "ok");
           } catch (err) {
             const aborted = controller.signal.aborted;

@@ -15,8 +15,8 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import type { LoadedParcel } from "@/lib/types";
-import { directionsUrl, displayName } from "@/lib/kml";
-import { sedeUrl } from "@/lib/refcat";
+import { displayName } from "@/lib/kml";
+import ParcelCard from "./ParcelCard";
 
 export interface FocusRequest {
   id: string | null;
@@ -79,9 +79,6 @@ function Labels({ parcels }: { parcels: LoadedParcel[] }) {
   ));
 }
 
-const fmt = (n: number, d: number) =>
-  n.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
-
 export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKey = 0 }: Props) {
   const [base, setBase] = useState<BaseLayer>("satellite");
   const [labels, setLabels] = useState(true);
@@ -112,7 +109,6 @@ export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKe
 
         {parcels.map((p) => {
           const isSel = p.id === selected;
-          const name = displayName(p);
           return (
             <GeoJSON
               key={`${p.id}-${p.color}-${isSel ? 1 : 0}`}
@@ -126,53 +122,8 @@ export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKe
               }}
               eventHandlers={{ click: () => onSelect(p.id) }}
             >
-              <Popup>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px] leading-snug text-slate-600">
-                  <dt className="col-span-2 mb-1 text-[13px] font-semibold text-slate-900">
-                    {name}
-                  </dt>
-                  <dt>Ref. catastral</dt>
-                  <dd className="font-mono text-slate-900">{p.data.refcat}</dd>
-                  {p.crop && (
-                    <>
-                      <dt>Cultivo</dt>
-                      <dd className="text-slate-900">{p.crop}</dd>
-                    </>
-                  )}
-                  {p.notes && (
-                    <>
-                      <dt>Notas</dt>
-                      <dd className="max-w-[220px] text-slate-900">{p.notes}</dd>
-                    </>
-                  )}
-                  <dt>Superficie</dt>
-                  <dd className="font-mono text-slate-900">{fmt(p.data.areaHa, 4)} ha</dd>
-                  {p.data.areaOfficialM2 !== null && (
-                    <>
-                      <dt>Sup. catastral</dt>
-                      <dd className="font-mono text-slate-900">
-                        {fmt(p.data.areaOfficialM2, 0)} m²
-                      </dd>
-                    </>
-                  )}
-                  <dt>Centroide</dt>
-                  <dd className="font-mono text-slate-900">
-                    {p.data.centroid[1].toFixed(6)}, {p.data.centroid[0].toFixed(6)}
-                  </dd>
-                  <dd className="col-span-2 mt-2 flex items-center gap-3">
-                    <a
-                      href={directionsUrl(p.data.labelPoint)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded bg-accent px-2.5 py-1 font-medium !text-white no-underline hover:bg-accent-hover"
-                    >
-                      Cómo llegar
-                    </a>
-                    <a href={sedeUrl(p.data.refcat)} target="_blank" rel="noreferrer">
-                      Ficha del Catastro
-                    </a>
-                  </dd>
-                </dl>
+              <Popup maxWidth={340} autoPanPaddingTopLeft={[12, 56]}>
+                <ParcelCard parcel={p} />
               </Popup>
             </GeoJSON>
           );

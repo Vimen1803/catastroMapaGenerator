@@ -22,6 +22,13 @@ export const EXPORT_COLUMNS = [
   "Cultivo",
   "Notas",
   "Color",
+  "Municipio",
+  "Provincia",
+  "Código postal",
+  "Paraje",
+  "Polígono",
+  "Parcela",
+  "Uso",
   "Superficie_ha",
   "Latitud_Centroide",
   "Longitud_Centroide",
@@ -35,7 +42,7 @@ export async function buildExcel(results: ParcelResult[]): Promise<Blob> {
   wb.created = new Date();
 
   const ws = wb.addWorksheet("Parcelas", { views: [{ state: "frozen", ySplit: 1 }] });
-  const widths = [20, 24, 16, 36, 10, 13, 17, 18, 11];
+  const widths = [20, 34, 24, 36, 10, 22, 16, 13, 22, 10, 10, 14, 13, 17, 18, 11];
   ws.columns = EXPORT_COLUMNS.map((header, i) => ({ header, key: header, width: widths[i] }));
   ws.getColumn("Superficie_ha").numFmt = "0.0000";
   ws.getColumn("Latitud_Centroide").numFmt = "0.000000";
@@ -49,6 +56,13 @@ export async function buildExcel(results: ParcelResult[]): Promise<Blob> {
       Cultivo: r.crop,
       Notas: r.notes,
       Color: r.color,
+      Municipio: r.info?.municipality ?? null,
+      Provincia: r.info?.province ?? null,
+      "Código postal": r.info?.postalCode ?? null,
+      Paraje: r.info?.paraje ?? null,
+      Polígono: r.info?.polygon ? Number(r.info.polygon) : null,
+      Parcela: r.info?.parcel ? Number(r.info.parcel) : null,
+      Uso: r.info?.uses.join(", ") || null,
       Superficie_ha: d?.areaHa ?? null,
       Latitud_Centroide: d?.centroid[1] ?? null,
       Longitud_Centroide: d?.centroid[0] ?? null,
@@ -93,7 +107,7 @@ function headerField(text: string): Field | null {
   const h = norm(text);
   if (!h) return null;
   if (/referencia|refcat|catastral|^rc$|^ref$/.test(h)) return "ref";
-  if (/^(nombre|name|denominacion|paraje|finca)/.test(h)) return "name";
+  if (/^(nombre|name|denominacion|finca)/.test(h)) return "name";
   if (/^(cultivo|crop|aprovechamiento)/.test(h)) return "crop";
   if (/^(nota|observ|comentario)/.test(h)) return "notes";
   if (/^(color|colour)/.test(h)) return "color";

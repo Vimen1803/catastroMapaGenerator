@@ -8,7 +8,7 @@
  *     nombre flotando encima de cada parcela.
  */
 import type { Position } from "geojson";
-import type { LoadedParcel } from "./types";
+import type { LoadedParcel, ParcelInfo } from "./types";
 import { DEFAULT_COLOR, kmlColor, normalizeColor } from "./colors";
 import { sedeUrl } from "./refcat";
 
@@ -62,28 +62,42 @@ const LABEL_STYLE = [
   `</Style>`,
 ].join("");
 
+/** «Municipio, Provincia», sin repetir cuando se llaman igual. */
+export const placeName = (i: ParcelInfo | null | undefined) =>
+  [i?.municipality, i?.province !== i?.municipality ? i?.province : null].filter(Boolean).join(", ");
+
+/** Campos de la parcela (vacíos fuera) para la descripción y ExtendedData. */
+function fields(p: LoadedParcel): [string, string][] {
+  const i = p.info;
+  const all: [string, string | null | undefined][] = [
+    ["Referencia Catastral", p.data.refcat],
+    ["Nombre", displayName(p)],
+    ["Municipio", placeName(i)],
+    ["Código postal", i?.postalCode],
+    ["Paraje", i?.paraje],
+    ["Polígono", i?.polygon],
+    ["Parcela", i?.parcel],
+    ["Dirección", i?.address],
+    ["Uso", i?.uses.join(", ")],
+    ["Cultivo", p.crop],
+    ["Notas", p.notes],
+    ["Superficie (ha)", p.data.areaHa.toFixed(4)],
+  ];
+  return all.filter((f): f is [string, string] => !!f[1]);
+}
+
 function description(p: LoadedParcel): string {
-  const row = (k: string, v: string) => `<b>${esc(k)}:</b> ${esc(v)}`;
+  const row = ([k, v]: [string, string]) => `<b>${esc(k)}:</b> ${esc(v)}`;
   return [
     `<a href="${esc(directionsUrl(p.data.labelPoint))}">Cómo llegar</a>`,
-    row("Referencia Catastral", p.data.refcat),
-    row("Nombre", displayName(p)),
-    row("Cultivo", p.crop),
-    row("Notas", p.notes),
-    row("Superficie (ha)", p.data.areaHa.toFixed(4)),
+    ...fields(p).map(row),
     `<a href="${sedeUrl(p.data.refcat)}">Sede Electrónica del Catastro</a>`,
   ].join("<br/>");
 }
 
 function extendedData(p: LoadedParcel): string {
-  const fields: [string, string][] = [
-    ["Referencia Catastral", p.data.refcat],
-    ["Nombre", displayName(p)],
-    ["Cultivo", p.crop],
-    ["Notas", p.notes],
-    ["Superficie (ha)", p.data.areaHa.toFixed(4)],
-  ];
-  return `<ExtendedData>${fields
+  const list = fields(p);
+  return `<ExtendedData>${list
     .map(([k, v]) => `<Data name="${esc(k)}"><value>${esc(v)}</value></Data>`)
     .join("")}</ExtendedData>`;
 }

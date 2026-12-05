@@ -30,8 +30,8 @@ const FEATURES = [
     text: "Pega una o muchas referencias, o sube tu Excel. La parcela aparece sobre el satélite con su superficie en hectáreas.",
   },
   {
-    title: "Ponle nombre, cultivo y color",
-    text: "«La Vega», «El Olivar»… Anota lo que quieras en la tabla y elige un color para cada parcela.",
+    title: "Todos los datos, solos",
+    text: "Con solo la referencia saca del Catastro el municipio, el código postal, el paraje, el polígono, la parcela y el cultivo. Puedes cambiar el nombre y elegir un color.",
   },
   {
     title: "Llévalo a Google Maps",
@@ -164,7 +164,7 @@ export default function Landing() {
           <div className="mt-12 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
             <DownloadButton />
             <p className="text-sm text-ink-2">
-              Necesita conexión a internet. Para borrarlo, elimina el archivo: no deja nada instalado.
+              Necesita conexión a internet.
             </p>
           </div>
         </section>

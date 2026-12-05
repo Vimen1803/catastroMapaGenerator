@@ -1,6 +1,6 @@
 [package]
 name = "visor-catastral"
-version = "1.1.0"
+version = "1.2.0"
 description = "Visor catastral: parcelas del Catastro a KML (Google My Maps) y Excel"
 authors = ["Victor Menjón"]
 edition = "2021"

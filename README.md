@@ -17,6 +17,14 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
   columna de Referencia Catastral y las opcionales Nombre, Cultivo, Notas y Color) y/o pega
   referencias a mano (líneas, comas o espacios). Todo se suma a la tabla activa sin duplicados y el
   mapa vuela automáticamente a la primera parcela cargada del lote.
+- **Solo la referencia catastral**: al cargarla, el visor obtiene del Catastro (servicio
+  `Consulta_DNPRC`) el municipio, la provincia, el paraje, el polígono y la parcela, la clase, el
+  uso, los cultivos o aprovechamientos con su superficie e intensidad, y las construcciones; el
+  código postal de las rústicas, que el Catastro no da, sale de la dirección más cercana según
+  CartoCiudad (IGN). El nombre se rellena como «PARAJE (Pol. X - Parc. Y)» (en urbana, la
+  dirección) y el cultivo con los del Catastro, sin pisar lo que ya hubiera escrito o importado.
+  Todo aparece en la tarjeta de la parcela al pulsarla en el mapa (`src/lib/parcelInfo.ts`,
+  `src/components/ParcelCard.tsx`) y se añade al Excel y a la descripción del KML.
 - **Tabla editable**: estado (Cargada, Cargando, Pendiente, Error), Nombre (vacío = usa la
   referencia), Cultivo, Notas, color del polígono y eliminar fila. Al pulsar una fila el mapa vuela
   hasta la parcela.
@@ -33,7 +41,8 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
     Earth y otros visores KML. My Maps ignora ese tamaño y pinta un círculo, así que allí es mejor
     poner **Establecer etiquetas → nombre** en la capa *Polígonos de Parcelas* y desmarcar esta.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
-  Color, Superficie_ha, Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
+  Color, Municipio, Provincia, Código postal, Paraje, Polígono, Parcela, Uso, Superficie_ha,
+  Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
 
 ## Consulta al Catastro
 
