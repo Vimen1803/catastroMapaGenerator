@@ -15,13 +15,13 @@ verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx
 - Consultas en cola con un máximo de **4 peticiones simultáneas** y progreso discreto en la barra.
 - **Mapa** (react-leaflet, cargado con `ssr: false`): satélite Esri World Imagery u OpenStreetMap,
   interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos.
-- **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso la
-  importación en Google My Maps.
+- **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso,
+  con capturas reales, la importación en Google My Maps (`src/assets/help/`).
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
   - *Polígonos de Parcelas*: polígonos con su color, nombre y metadatos en la descripción.
-  - *Etiquetas de Parcelas*: un punto por parcela con icono invisible (`scale 0`). En My Maps,
-    en la capa importada, elige **Establecer etiquetas → Nombre** para ver el nombre encima de
-    cada parcela.
+  - *Etiquetas de Parcelas*: un punto por parcela con icono invisible (`scale 0`), para Google
+    Earth y otros visores KML. My Maps ignora ese tamaño y pinta un círculo, así que allí es mejor
+    poner **Establecer etiquetas → nombre** en la capa *Polígonos de Parcelas* y desmarcar esta.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
   Color, Superficie_ha, Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
 

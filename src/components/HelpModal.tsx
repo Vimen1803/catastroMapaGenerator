@@ -1,67 +1,123 @@
 "use client";
 
+import Image, { type StaticImageData } from "next/image";
 import { useEffect, useRef } from "react";
+import imgDescargar from "@/assets/help/1-descargar-kml.webp";
+import imgCrearMapa from "@/assets/help/2-crear-mapa.webp";
+import imgAvisoDrive from "@/assets/help/2-aviso-drive.webp";
+import imgImportar from "@/assets/help/3-importar.webp";
+import imgSubir from "@/assets/help/3-subir.webp";
+import imgEtiquetas from "@/assets/help/4-etiquetas.webp";
+import imgResultado from "@/assets/help/5-resultado.webp";
 
 interface Props {
   open: boolean;
   onClose: () => void;
 }
 
-const STEPS: { title: string; body: React.ReactNode }[] = [
+interface Shot {
+  src: StaticImageData;
+  alt: string;
+}
+
+interface Step {
+  title: string;
+  body: React.ReactNode;
+  shots: Shot[];
+}
+
+const LINK =
+  "font-medium text-accent underline decoration-green-700/30 hover:decoration-green-700";
+
+const STEPS: Step[] = [
   {
     title: "Descarga el KML",
     body: (
       <>
-        Pulsa <b>Descargar KML</b> en el panel de parcelas. Se guardará el archivo{" "}
-        <code className="font-mono text-[12px]">parcelas_catastro.kml</code>.
+        Pulsa <b>Descargar KML</b> debajo de la tabla de parcelas. Se guardará el archivo{" "}
+        <code className="font-mono text-[12px]">parcelas_catastro.kml</code> en tu carpeta de
+        descargas.
       </>
     ),
+    shots: [{ src: imgDescargar, alt: "Botón Descargar KML bajo la tabla de parcelas" }],
   },
   {
-    title: "Abre Google My Maps",
+    title: "Crea un mapa en Google My Maps",
     body: (
       <>
         Entra en{" "}
-        <a
-          href="https://www.google.com/maps/d/"
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium text-accent underline decoration-green-700/30 hover:decoration-green-700"
-        >
+        <a href="https://www.google.com/maps/d/" target="_blank" rel="noreferrer" className={LINK}>
           google.com/mymaps
         </a>{" "}
-        con tu cuenta de Google y pulsa <b>Crear un mapa nuevo</b>.
+        con tu cuenta de Google y pulsa el botón rojo de abajo a la derecha (<b>Crear un mapa
+        nuevo</b>). Si aparece un aviso de Google Drive, pulsa <b>Create</b>.
       </>
     ),
+    shots: [
+      { src: imgCrearMapa, alt: "Portada de Google My Maps con el botón rojo de crear mapa" },
+      { src: imgAvisoDrive, alt: "Aviso de Google Drive con el botón Create" },
+    ],
   },
   {
     title: "Importa el archivo",
     body: (
       <>
-        En la capa vacía del panel izquierdo pulsa <b>Importar</b> y sube el KML. Se crean las capas{" "}
-        <i>Polígonos de Parcelas</i> y <i>Etiquetas de Parcelas</i>.
+        En el panel de la izquierda pulsa <b>Importar</b>, luego <b>Examinar</b> y elige{" "}
+        <code className="font-mono text-[12px]">parcelas_catastro.kml</code>. Aparecerán tus
+        parcelas con sus colores en dos capas: <i>Polígonos de Parcelas</i> y{" "}
+        <i>Etiquetas de Parcelas</i>.
       </>
     ),
+    shots: [
+      { src: imgImportar, alt: "Enlace Importar en la capa vacía del mapa" },
+      { src: imgSubir, alt: "Ventana de importación con el botón Examinar" },
+    ],
   },
   {
-    title: "Muestra los nombres encima de cada parcela",
+    title: "Muestra el nombre encima de cada parcela",
     body: (
       <>
-        En la capa <i>Etiquetas de Parcelas</i> abre el estilo (icono del rodillo o{" "}
-        <b>Estilo uniforme</b>) y en <b>Establecer etiquetas</b> elige <b>Nombre</b>.
+        En la capa <i>Polígonos de Parcelas</i> pulsa <b>Estilos individuales</b> y, en{" "}
+        <b>Establecer etiquetas</b>, elige <b>nombre</b>. Después quita la marca de la capa{" "}
+        <i>Etiquetas de Parcelas</i>: My Maps dibuja sus puntos con un círculo y ya no hacen
+        falta.
       </>
     ),
+    shots: [{ src: imgEtiquetas, alt: "Menú Establecer etiquetas con la opción nombre marcada" }],
   },
   {
-    title: "Consúltalo en el móvil",
+    title: "Listo: consúltalo también en el móvil",
     body: (
       <>
-        Ponle un título al mapa. En la app de Google Maps lo encontrarás en{" "}
-        <b>Guardados → Mapas</b>.
+        Ponle un título al mapa pulsando en <i>Mapa sin nombre</i>. Se guarda solo. En la app de
+        Google Maps del móvil lo encontrarás en <b>Guardados → Mapas</b>.
       </>
     ),
+    shots: [{ src: imgResultado, alt: "Parcelas importadas en My Maps con su nombre encima" }],
   },
 ];
+
+/** Las capturas estrechas (menús) se muestran a su tamaño; las anchas ocupan la columna. */
+function Shots({ shots }: { shots: Shot[] }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-start gap-2">
+      {shots.map(({ src, alt }) => {
+        const narrow = src.width < 420;
+        return (
+          <Image
+            key={src.src}
+            src={src}
+            alt={alt}
+            sizes={narrow ? `${src.width}px` : "(max-width: 700px) 90vw, 600px"}
+            className={`h-auto rounded border border-line bg-canvas ${
+              narrow ? "w-auto max-w-[min(100%,260px)]" : "w-full"
+            } ${shots.length > 1 && !narrow ? "sm:min-w-0 sm:flex-1" : ""}`}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 export default function HelpModal({ open, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -82,15 +138,16 @@ export default function HelpModal({ open, onClose }: Props) {
         if (e.target === e.currentTarget) onClose();
       }}
       aria-labelledby="help-title"
-      className="m-auto w-[min(560px,calc(100vw-32px))] rounded-md border border-line bg-white p-0 text-ink backdrop:bg-slate-900/40"
+      className="m-auto max-h-[calc(100dvh-32px)] w-[min(680px,calc(100vw-32px))] flex-col rounded-md border border-line bg-white p-0 text-ink backdrop:bg-slate-900/40 open:flex"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
           <h2 id="help-title" className="text-base font-semibold tracking-tight">
             Cómo subir las parcelas a Google Maps
           </h2>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            Se hace con Google My Maps, que muestra tus capas en Google Maps.
+            Se hace una sola vez con Google My Maps (gratis). Después verás tus parcelas en Google
+            Maps, también en el móvil.
           </p>
         </div>
         <button
@@ -103,21 +160,22 @@ export default function HelpModal({ open, onClose }: Props) {
         </button>
       </div>
 
-      <ol className="space-y-3.5 px-5 py-4">
+      <ol className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
         {STEPS.map((step, i) => (
           <li key={step.title} className="flex gap-3">
-            <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-accent font-mono text-[11px] font-medium text-accent">
+            <span className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-accent font-mono text-[12px] font-semibold text-white">
               {i + 1}
             </span>
-            <div className="text-[13px] leading-relaxed text-ink-2">
-              <p className="font-medium text-ink">{step.title}</p>
-              <p>{step.body}</p>
+            <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink-2">
+              <p className="text-[14px] font-medium text-ink">{step.title}</p>
+              <p className="mt-0.5">{step.body}</p>
+              <Shots shots={step.shots} />
             </div>
           </li>
         ))}
       </ol>
 
-      <div className="flex justify-end border-t border-line px-5 py-3">
+      <div className="flex shrink-0 justify-end border-t border-line px-5 py-3">
         <button
           type="button"
           onClick={onClose}
