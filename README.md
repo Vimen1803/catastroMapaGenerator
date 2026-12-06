@@ -24,23 +24,25 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
   CartoCiudad (IGN). El nombre se rellena como «PARAJE (Pol. X - Parc. Y)» (en urbana, la
   dirección) y el cultivo con los del Catastro, sin pisar lo que ya hubiera escrito o importado.
   Todo aparece en la tarjeta de la parcela al pulsarla en el mapa (`src/lib/parcelInfo.ts`,
-  `src/components/ParcelCard.tsx`) y se añade al Excel y a la descripción del KML.
+  `src/components/ParcelCard.tsx`) y se añade al Excel y a los datos del KML.
 - **Tabla editable**: estado (Cargada, Cargando, Pendiente, Error), Nombre (vacío = usa la
   referencia), Cultivo, Notas, color del polígono y eliminar fila. Al pulsar una fila el mapa vuela
   hasta la parcela.
 - Consultas en cola con un máximo de **4 peticiones simultáneas** y progreso discreto en la barra.
 - **Mapa** (react-leaflet, cargado con `ssr: false`): satélite Esri World Imagery u OpenStreetMap,
   interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos y
-  un botón **Cómo llegar** (ruta en Google Maps hasta un punto interior de la parcela). El mismo
-  enlace va en la descripción de cada parcela del KML; My Maps lo muestra como enlace pulsable.
+  un botón **Cómo llegar** (ruta en Google Maps hasta un punto interior de la parcela).
 - **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso,
   con capturas reales, la importación en Google My Maps (`src/assets/help/`).
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
-  - *Polígonos de Parcelas*: polígonos con su color, nombre y metadatos en la descripción.
+  - *Polígonos de Parcelas*: polígonos con su color, nombre y datos (ExtendedData).
   - *Ubicaciones de Parcelas*: un pin por parcela, del mismo color y en un punto interior. En la
     app de Google Maps los polígonos no tienen punto al que ir y su «Cómo llegar» no hace nada;
     el del pin sí traza la ruta. En My Maps, el nombre encima de cada recinto se pone con
     **Establecer etiquetas → nombre** en la capa *Polígonos de Parcelas*.
+  - La descripción de cada elemento es solo «Cómo llegar: enlace». El enlace abre ese punto como
+    lugar de Google Maps, con sus botones Cómo llegar, Guardar, Cerca, Enviar al teléfono y
+    Compartir. Va como texto plano porque My Maps no respeta los `<a>`: solo enlaza las URL.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
   Color, Municipio, Provincia, Código postal, Paraje, Polígono, Parcela, Uso, Superficie_ha,
   Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.

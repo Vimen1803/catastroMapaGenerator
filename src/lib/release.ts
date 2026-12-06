@@ -4,7 +4,7 @@
  * apunta a la última versión; al publicar otra, actualiza solo versión y tamaño.
  */
 export const RELEASE = {
-  version: "1.2.1",
+  version: "1.2.2",
   size: "4,5 MB",
   url: "https://github.com/Vimen1803/catastroMapaGenerator/releases/latest/download/VisorCatastral.exe",
 } as const;

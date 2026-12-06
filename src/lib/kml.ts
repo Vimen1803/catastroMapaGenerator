@@ -7,11 +7,13 @@
  *     ella. En la app de Google Maps los polígonos no tienen punto al que ir: su
  *     «Cómo llegar» no hace nada. El pin sí: al tocarlo, «Cómo llegar» traza la
  *     ruta hasta la parcela.
+ *
+ * La descripción de ambos es solo «Cómo llegar: <enlace>», que abre el punto
+ * como lugar de Google Maps; los datos van en ExtendedData.
  */
 import type { Position } from "geojson";
 import type { LoadedParcel, ParcelInfo } from "./types";
 import { DEFAULT_COLOR, kmlColor, normalizeColor } from "./colors";
-import { sedeUrl } from "./refcat";
 
 const esc = (s: string) =>
   s
@@ -46,6 +48,13 @@ export const displayName = (p: { name: string; data: { refcat: string } }) =>
 export const directionsUrl = ([lon, lat]: Position) =>
   `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}`;
 
+/**
+ * El punto como lugar de Google Maps: abre su ficha con «Cómo llegar»,
+ * «Guardar», «Cerca», «Enviar al teléfono» y «Compartir».
+ */
+export const placeUrl = ([lon, lat]: Position) =>
+  `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`;
+
 const styleId = (hex: string) => `poly-${hex.slice(1).toLowerCase()}`;
 
 function polygonStyle(hex: string): string {
@@ -78,12 +87,11 @@ export const placeName = (i: ParcelInfo | null | undefined) =>
     .filter(Boolean)
     .join(", ");
 
-/** Campos de la parcela (vacíos fuera) para la descripción y ExtendedData. */
+/** Campos de la parcela (vacíos fuera) para ExtendedData; el nombre ya es el título. */
 function fields(p: LoadedParcel): [string, string][] {
   const i = p.info;
   const all: [string, string | null | undefined][] = [
     ["Referencia Catastral", p.data.refcat],
-    ["Nombre", displayName(p)],
     ["Municipio", placeName(i)],
     ["Código postal", i?.postalCode],
     ["Paraje", i?.paraje],
@@ -98,14 +106,13 @@ function fields(p: LoadedParcel): [string, string][] {
   return all.filter((f): f is [string, string] => !!f[1]);
 }
 
-function description(p: LoadedParcel): string {
-  const row = ([k, v]: [string, string]) => `<b>${esc(k)}:</b> ${esc(v)}`;
-  return [
-    `<a href="${esc(directionsUrl(p.data.labelPoint))}">Cómo llegar</a>`,
-    ...fields(p).map(row),
-    `<a href="${sedeUrl(p.data.refcat)}">Sede Electrónica del Catastro</a>`,
-  ].join("<br/>");
-}
+/**
+ * Descripción: solo el enlace para llegar. Texto plano, porque My Maps no
+ * respeta los <a> (muestra «texto (url)» y solo la url es pulsable); la url
+ * sola sí la convierte en enlace. Los datos van en ExtendedData.
+ */
+const description = (p: LoadedParcel) =>
+  esc(`Cómo llegar: ${placeUrl(p.data.labelPoint)}`);
 
 function extendedData(p: LoadedParcel): string {
   const list = fields(p);
@@ -125,7 +132,7 @@ function polygonPlacemark(p: LoadedParcel): string {
   return [
     `<Placemark>`,
     `<name>${esc(displayName(p))}</name>`,
-    `<description><![CDATA[${description(p)}]]></description>`,
+    `<description>${description(p)}</description>`,
     `<styleUrl>#${styleId(color)}</styleUrl>`,
     extendedData(p),
     geometry,
@@ -140,7 +147,7 @@ function pinPlacemark(p: LoadedParcel): string {
   return [
     `<Placemark>`,
     `<name>${esc(displayName(p))}</name>`,
-    `<description><![CDATA[${description(p)}]]></description>`,
+    `<description>${description(p)}</description>`,
     `<styleUrl>#${pinStyleId(color)}</styleUrl>`,
     extendedData(p),
     `<Point><coordinates>${lon},${lat},0</coordinates></Point>`,

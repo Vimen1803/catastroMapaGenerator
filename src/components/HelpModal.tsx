@@ -115,7 +115,9 @@ const STEPS: Step[] = [
         solo. En la app de Google Maps del móvil lo encontrarás en{" "}
         <b>Guardados → Mapas</b>. Para ir a una parcela, toca su <b>pin</b> (no
         el recinto) y pulsa <b>Cómo llegar</b>: Google Maps traza la ruta con el
-        GPS. En <b>Más información</b> tienes todos sus datos.
+        GPS. El enlace de su descripción abre la parcela como un lugar de Google
+        Maps, con <b>Cómo llegar</b>, <b>Guardar</b> y <b>Compartir</b>. En{" "}
+        <b>Más información</b> tienes todos sus datos.
       </>
     ),
     shots: [
