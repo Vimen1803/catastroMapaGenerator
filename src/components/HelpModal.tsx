@@ -82,7 +82,7 @@ const STEPS: Step[] = [
         <code className="font-mono text-[12px]">parcelas_catastro.kml</code>.
         Aparecerán tus parcelas con sus colores en dos capas:{" "}
         <i>Polígonos de Parcelas</i> (los recintos) y{" "}
-        <i>Ubicaciones de Parcelas</i> (un pin dentro de cada una).
+        <i>Ubicaciones de Parcelas</i> (un pin junto a cada una, justo fuera de su borde).
       </>
     ),
     shots: [
@@ -123,7 +123,7 @@ const STEPS: Step[] = [
     shots: [
       {
         src: imgResultado,
-        alt: "Parcelas importadas en My Maps con su nombre encima y un pin en cada una",
+        alt: "Parcelas importadas en My Maps con su nombre encima y un pin junto a cada una",
       },
     ],
   },
