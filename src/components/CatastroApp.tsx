@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getParcel } from "@/lib/catastro";
 import { DEFAULT_COLOR } from "@/lib/colors";
 import { NetworkError, useConnection } from "@/lib/connection";
-import { guardDesktopClose } from "@/lib/desktop";
+import { guardDesktopClose, isDesktop, onDesktopDownload } from "@/lib/desktop";
 import { buildExcel, downloadBlob, readImportFile } from "@/lib/excel";
 import { CatastroServiceError } from "@/lib/gml";
 import { autoCrop, autoName, getParcelInfo, getPostalCode } from "@/lib/parcelInfo";
@@ -22,6 +22,7 @@ import type {
 } from "@/lib/types";
 import type { FocusRequest } from "./ParcelMap";
 import ConnectionBanner from "./ConnectionBanner";
+import DownloadToast, { type Download, splitPath } from "./DownloadToast";
 import HelpModal from "./HelpModal";
 import ParcelTable, { fmtHa } from "./ParcelTable";
 
@@ -94,6 +95,8 @@ export default function CatastroApp() {
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [download, setDownload] = useState<Download | null>(null);
+  const closeDownload = useCallback(() => setDownload(null), []);
   const [helpOpen, setHelpOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -235,6 +238,25 @@ export default function CatastroApp() {
   // App de escritorio: cerrar la ventana no dispara beforeunload; se pregunta aparte.
   useEffect(() => guardDesktopClose(() => rowsRef.current.length > 0), []);
 
+  // Escritorio: el aviso de «Descargado» espera a que el archivo esté guardado.
+  useEffect(
+    () =>
+      onDesktopDownload((path) =>
+        setDownload(
+          path
+            ? { ok: true, name: splitPath(path).name, path, key: Date.now() }
+            : { ok: false, key: Date.now() },
+        ),
+      ),
+    [],
+  );
+
+  /** Descarga un archivo; en el navegador el aviso sale al momento (sin ruta). */
+  const save = (blob: Blob, filename: string) => {
+    downloadBlob(blob, filename);
+    if (!isDesktop()) setDownload({ ok: true, name: filename, path: null, key: Date.now() });
+  };
+
   /** Suma filas a la tabla activa sin duplicar y lanza las consultas nuevas. */
   const addRows = useCallback(
     (incoming: ImportRow[], source: string) => {
@@ -329,7 +351,7 @@ export default function CatastroApp() {
   const retry = useCallback((id: string) => void query([id]), [query]);
 
   const exportKml = () => {
-    downloadBlob(
+    save(
       new Blob([buildKml(parcels)], { type: "application/vnd.google-earth.kml+xml" }),
       "parcelas_catastro.kml",
     );
@@ -338,7 +360,7 @@ export default function CatastroApp() {
   const exportExcel = async () => {
     setExporting(true);
     try {
-      downloadBlob(await buildExcel(rows), "parcelas_actualizadas.xlsx");
+      save(await buildExcel(rows), "parcelas_actualizadas.xlsx");
     } catch (err) {
       setNotice({
         text: `No se pudo generar el Excel: ${err instanceof Error ? err.message : err}`,
@@ -478,6 +500,8 @@ export default function CatastroApp() {
             onRemove={remove}
             onRetry={retry}
           />
+
+          <DownloadToast key={download?.key} download={download} onClose={closeDownload} />
 
           {/* Resumen y descargas */}
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 py-2.5">

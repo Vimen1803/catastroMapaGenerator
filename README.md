@@ -96,6 +96,10 @@ Microsoft). Tampoco hay servidor: `DESKTOP_BUILD=1` exporta el sitio como estát
 incrusta en el ejecutable.
 
 - Los enlaces externos (Cómo llegar, Ficha del Catastro, My Maps) se abren en el navegador del sistema.
+- El KML y el Excel se guardan en Descargas. Al terminar, un aviso verde dice el nombre del archivo
+  (con «(1)», «(2)»… si ya existía) y tiene un botón **Mostrar en la carpeta**. Rust avisa a la
+  página con el evento `descarga` desde `on_download` (`src-tauri/src/main.rs`,
+  `src/components/DownloadToast.tsx`).
 - Al cerrar con parcelas en la tabla pide confirmación con un diálogo nativo (`src/lib/desktop.ts`).
 - La caché de WebView2 va a la carpeta temporal, no a `%LOCALAPPDATA%`.
 

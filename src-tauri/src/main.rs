@@ -1,7 +1,8 @@
 // Sin ventana de consola en la versión final.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::DownloadEvent;
+use tauri::{Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 
 const APP_NAME: &str = "Visor catastral";
 /// Instalador oficial de Microsoft Edge WebView2 (Evergreen bootstrapper).
@@ -93,6 +94,16 @@ fn main() {
                 // Portable: la caché de WebView2 va a la carpeta temporal, no a %LOCALAPPDATA%.
                 .data_directory(std::env::temp_dir().join("visor-catastral"))
                 .initialization_script(INIT_SCRIPT)
+                // Descargas (KML, Excel) a la carpeta Descargas, sin la ventanita de
+                // WebView2: al terminar se avisa a la página con la ruta del archivo
+                // para que muestre «Guardado en…».
+                .on_download(|webview, event| {
+                    if let DownloadEvent::Finished { path, success, .. } = event {
+                        let path = path.map(|p| p.to_string_lossy().into_owned());
+                        let _ = webview.emit("descarga", (path, success));
+                    }
+                    true
+                })
                 .on_navigation(move |url| {
                     if is_internal(url) {
                         return true;
