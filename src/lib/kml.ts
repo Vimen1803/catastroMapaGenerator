@@ -1,11 +1,12 @@
 /**
- * Generador KML pensado para Google My Maps.
+ * Generador KML pensado para Google My Maps y la app de Google Maps.
  *
  * Dos carpetas:
  *  1. "Polígonos de Parcelas": un Placemark por parcela con su color y metadatos.
- *  2. "Etiquetas de Parcelas": un Point por parcela, con icono invisible (scale 0),
- *     para que en My Maps se pueda usar "Establecer etiquetas → Nombre" y ver el
- *     nombre flotando encima de cada parcela.
+ *  2. "Ubicaciones de Parcelas": un pin por parcela, del mismo color y dentro de
+ *     ella. En la app de Google Maps los polígonos no tienen punto al que ir: su
+ *     «Cómo llegar» no hace nada. El pin sí: al tocarlo, «Cómo llegar» traza la
+ *     ruta hasta la parcela.
  */
 import type { Position } from "geojson";
 import type { LoadedParcel, ParcelInfo } from "./types";
@@ -21,7 +22,8 @@ const esc = (s: string) =>
     .replace(/'/g, "&apos;");
 
 /** KML exige "lon,lat[,alt]" separados por espacios. */
-const coords = (ring: Position[]) => ring.map(([lon, lat]) => `${lon},${lat},0`).join(" ");
+const coords = (ring: Position[]) =>
+  ring.map(([lon, lat]) => `${lon},${lat},0`).join(" ");
 
 function polygonKml(rings: Position[][]): string {
   const [outer, ...inner] = rings;
@@ -55,16 +57,26 @@ function polygonStyle(hex: string): string {
   ].join("");
 }
 
-const LABEL_STYLE = [
-  `<Style id="etiqueta">`,
-  `<IconStyle><scale>0</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle>`,
-  `<LabelStyle><scale>1</scale></LabelStyle>`,
-  `</Style>`,
-].join("");
+/** Pin estándar de My Maps: al importarlo conserva el color indicado. */
+const PIN_ICON =
+  "https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png";
+const pinStyleId = (hex: string) => `pin-${hex.slice(1).toLowerCase()}`;
+
+function pinStyle(hex: string): string {
+  return [
+    `<Style id="${pinStyleId(hex)}">`,
+    `<IconStyle><color>${kmlColor(hex, 1)}</color><scale>1</scale>`,
+    `<Icon><href>${PIN_ICON}</href></Icon><hotSpot x="32" xunits="pixels" y="64" yunits="insetPixels"/></IconStyle>`,
+    `<LabelStyle><scale>1</scale></LabelStyle>`,
+    `</Style>`,
+  ].join("");
+}
 
 /** «Municipio, Provincia», sin repetir cuando se llaman igual. */
 export const placeName = (i: ParcelInfo | null | undefined) =>
-  [i?.municipality, i?.province !== i?.municipality ? i?.province : null].filter(Boolean).join(", ");
+  [i?.municipality, i?.province !== i?.municipality ? i?.province : null]
+    .filter(Boolean)
+    .join(", ");
 
 /** Campos de la parcela (vacíos fuera) para la descripción y ExtendedData. */
 function fields(p: LoadedParcel): [string, string][] {
@@ -121,20 +133,25 @@ function polygonPlacemark(p: LoadedParcel): string {
   ].join("");
 }
 
-function labelPlacemark(p: LoadedParcel): string {
+function pinPlacemark(p: LoadedParcel): string {
   // labelPoint: punto garantizado dentro de la parcela (polylabel / point-on-feature).
   const [lon, lat] = p.data.labelPoint;
+  const color = normalizeColor(p.color) ?? DEFAULT_COLOR;
   return [
     `<Placemark>`,
     `<name>${esc(displayName(p))}</name>`,
-    `<description><![CDATA[<a href="${esc(directionsUrl(p.data.labelPoint))}">Cómo llegar</a>]]></description>`,
-    `<styleUrl>#etiqueta</styleUrl>`,
+    `<description><![CDATA[${description(p)}]]></description>`,
+    `<styleUrl>#${pinStyleId(color)}</styleUrl>`,
+    extendedData(p),
     `<Point><coordinates>${lon},${lat},0</coordinates></Point>`,
     `</Placemark>`,
   ].join("");
 }
 
-export function buildKml(parcels: LoadedParcel[], name = "Parcelas catastrales"): string {
+export function buildKml(
+  parcels: LoadedParcel[],
+  name = "Parcelas catastrales",
+): string {
   const colors = [
     ...new Set(parcels.map((p) => normalizeColor(p.color) ?? DEFAULT_COLOR)),
   ];
@@ -144,12 +161,12 @@ export function buildKml(parcels: LoadedParcel[], name = "Parcelas catastrales")
     `<Document>`,
     `<name>${esc(name)}</name>`,
     ...colors.map(polygonStyle),
-    LABEL_STYLE,
+    ...colors.map(pinStyle),
     `<Folder><name>Polígonos de Parcelas</name>`,
     ...parcels.map(polygonPlacemark),
     `</Folder>`,
-    `<Folder><name>Etiquetas de Parcelas</name>`,
-    ...parcels.map(labelPlacemark),
+    `<Folder><name>Ubicaciones de Parcelas</name>`,
+    ...parcels.map(pinPlacemark),
     `</Folder>`,
     `</Document>`,
     `</kml>`,

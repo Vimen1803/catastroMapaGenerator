@@ -37,9 +37,10 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
   con capturas reales, la importación en Google My Maps (`src/assets/help/`).
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
   - *Polígonos de Parcelas*: polígonos con su color, nombre y metadatos en la descripción.
-  - *Etiquetas de Parcelas*: un punto por parcela con icono invisible (`scale 0`), para Google
-    Earth y otros visores KML. My Maps ignora ese tamaño y pinta un círculo, así que allí es mejor
-    poner **Establecer etiquetas → nombre** en la capa *Polígonos de Parcelas* y desmarcar esta.
+  - *Ubicaciones de Parcelas*: un pin por parcela, del mismo color y en un punto interior. En la
+    app de Google Maps los polígonos no tienen punto al que ir y su «Cómo llegar» no hace nada;
+    el del pin sí traza la ruta. En My Maps, el nombre encima de cada recinto se pone con
+    **Establecer etiquetas → nombre** en la capa *Polígonos de Parcelas*.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
   Color, Municipio, Provincia, Código postal, Paraje, Polígono, Parcela, Uso, Superficie_ha,
   Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.

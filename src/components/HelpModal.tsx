@@ -34,27 +34,42 @@ const STEPS: Step[] = [
     title: "Descarga el KML",
     body: (
       <>
-        Pulsa <b>Descargar KML</b> debajo de la tabla de parcelas. Se guardará el archivo{" "}
-        <code className="font-mono text-[12px]">parcelas_catastro.kml</code> en tu carpeta de
-        descargas.
+        Pulsa <b>Descargar KML</b> debajo de la tabla de parcelas. Se guardará
+        el archivo{" "}
+        <code className="font-mono text-[12px]">parcelas_catastro.kml</code> en
+        tu carpeta de descargas.
       </>
     ),
-    shots: [{ src: imgDescargar, alt: "Botón Descargar KML bajo la tabla de parcelas" }],
+    shots: [
+      {
+        src: imgDescargar,
+        alt: "Botón Descargar KML bajo la tabla de parcelas",
+      },
+    ],
   },
   {
     title: "Crea un mapa en Google My Maps",
     body: (
       <>
         Entra en{" "}
-        <a href="https://www.google.com/maps/d/" target="_blank" rel="noreferrer" className={LINK}>
+        <a
+          href="https://www.google.com/maps/d/"
+          target="_blank"
+          rel="noreferrer"
+          className={LINK}
+        >
           google.com/mymaps
         </a>{" "}
-        con tu cuenta de Google y pulsa el botón rojo de abajo a la derecha (<b>Crear un mapa
-        nuevo</b>). Si aparece un aviso de Google Drive, pulsa <b>Create</b>.
+        con tu cuenta de Google y pulsa el botón rojo de abajo a la derecha (
+        <b>Crear un mapa nuevo</b>). Si aparece un aviso de Google Drive, pulsa{" "}
+        <b>Create</b>.
       </>
     ),
     shots: [
-      { src: imgCrearMapa, alt: "Portada de Google My Maps con el botón rojo de crear mapa" },
+      {
+        src: imgCrearMapa,
+        alt: "Portada de Google My Maps con el botón rojo de crear mapa",
+      },
       { src: imgAvisoDrive, alt: "Aviso de Google Drive con el botón Create" },
     ],
   },
@@ -62,10 +77,12 @@ const STEPS: Step[] = [
     title: "Importa el archivo",
     body: (
       <>
-        En el panel de la izquierda pulsa <b>Importar</b>, luego <b>Examinar</b> y elige{" "}
-        <code className="font-mono text-[12px]">parcelas_catastro.kml</code>. Aparecerán tus
-        parcelas con sus colores en dos capas: <i>Polígonos de Parcelas</i> y{" "}
-        <i>Etiquetas de Parcelas</i>.
+        En el panel de la izquierda pulsa <b>Importar</b>, luego <b>Examinar</b>{" "}
+        y elige{" "}
+        <code className="font-mono text-[12px]">parcelas_catastro.kml</code>.
+        Aparecerán tus parcelas con sus colores en dos capas:{" "}
+        <i>Polígonos de Parcelas</i> (los recintos) y{" "}
+        <i>Ubicaciones de Parcelas</i> (un pin dentro de cada una).
       </>
     ),
     shots: [
@@ -77,24 +94,36 @@ const STEPS: Step[] = [
     title: "Muestra el nombre encima de cada parcela",
     body: (
       <>
-        En la capa <i>Polígonos de Parcelas</i> pulsa <b>Estilos individuales</b> y, en{" "}
-        <b>Establecer etiquetas</b>, elige <b>nombre</b>. Después quita la marca de la capa{" "}
-        <i>Etiquetas de Parcelas</i>: My Maps dibuja sus puntos con un círculo y ya no hacen
-        falta.
+        En la capa <i>Polígonos de Parcelas</i> pulsa{" "}
+        <b>Estilos individuales</b> y, en <b>Establecer etiquetas</b>, elige{" "}
+        <b>nombre</b>. Deja marcada la capa <i>Ubicaciones de Parcelas</i>: sus
+        pines son los que te llevan hasta cada parcela.
       </>
     ),
-    shots: [{ src: imgEtiquetas, alt: "Menú Establecer etiquetas con la opción nombre marcada" }],
+    shots: [
+      {
+        src: imgEtiquetas,
+        alt: "Menú Establecer etiquetas con la opción nombre marcada",
+      },
+    ],
   },
   {
     title: "Listo: consúltalo también en el móvil",
     body: (
       <>
-        Ponle un título al mapa pulsando en <i>Mapa sin nombre</i>. Se guarda solo. En la app de
-        Google Maps del móvil lo encontrarás en <b>Guardados → Mapas</b>. Al tocar una parcela
-        verás el enlace <b>Cómo llegar</b>, que te lleva hasta ella con el GPS.
+        Ponle un título al mapa pulsando en <i>Mapa sin nombre</i>. Se guarda
+        solo. En la app de Google Maps del móvil lo encontrarás en{" "}
+        <b>Guardados → Mapas</b>. Para ir a una parcela, toca su <b>pin</b> (no
+        el recinto) y pulsa <b>Cómo llegar</b>: Google Maps traza la ruta con el
+        GPS. En <b>Más información</b> tienes todos sus datos.
       </>
     ),
-    shots: [{ src: imgResultado, alt: "Parcelas importadas en My Maps con su nombre encima" }],
+    shots: [
+      {
+        src: imgResultado,
+        alt: "Parcelas importadas en My Maps con su nombre encima y un pin en cada una",
+      },
+    ],
   },
 ];
 
@@ -143,12 +172,15 @@ export default function HelpModal({ open, onClose }: Props) {
     >
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
-          <h2 id="help-title" className="text-base font-semibold tracking-tight">
+          <h2
+            id="help-title"
+            className="text-base font-semibold tracking-tight"
+          >
             Cómo subir las parcelas a Google Maps
           </h2>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            Se hace una sola vez con Google My Maps (gratis). Después verás tus parcelas en Google
-            Maps, también en el móvil.
+            Se hace una sola vez con Google My Maps (gratis). Después verás tus
+            parcelas en Google Maps, también en el móvil.
           </p>
         </div>
         <button

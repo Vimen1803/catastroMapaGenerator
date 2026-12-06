@@ -14,7 +14,8 @@ import type { LonLat, ParcelBuilding, ParcelCrop, ParcelInfo } from "./types";
  */
 const DNPRC =
   "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/COVCCallejero.svc/json/Consulta_DNPRC";
-const CARTOCIUDAD = "https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode";
+const CARTOCIUDAD =
+  "https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode";
 const TIMEOUT_MS = 20_000;
 
 const KIND: Record<string, string> = {
@@ -42,10 +43,21 @@ interface DnprcResult {
   control?: { cudnp?: number };
   lerr?: { cod?: string; des?: string }[];
   bico?: {
-    bi?: { idbi?: { cn?: string }; dt?: DnprcLoc; ldt?: string; debi?: DnprcDebi };
+    bi?: {
+      idbi?: { cn?: string };
+      dt?: DnprcLoc;
+      ldt?: string;
+      debi?: DnprcDebi;
+    };
     finca?: { ldt?: string; dff?: { ss?: string } };
-    lcons?: { lcd?: string; dfcons?: { stl?: string }; dvcons?: { dtip?: string } }[];
-    lspr?: { dspr?: { ccc?: string; dcc?: string; ip?: string; ssp?: string } }[];
+    lcons?: {
+      lcd?: string;
+      dfcons?: { stl?: string };
+      dvcons?: { dtip?: string };
+    }[];
+    lspr?: {
+      dspr?: { ccc?: string; dcc?: string; ip?: string; ssp?: string };
+    }[];
   };
   lrcdnp?: { rcdnp?: { dt?: DnprcLoc; debi?: DnprcDebi }[] };
 }
@@ -56,6 +68,13 @@ const num = (s: string | undefined) => {
   return Number.isFinite(n) ? n : null;
 };
 const clean = (s: string | undefined) => s?.replace(/\s+/g, " ").trim() || null;
+
+/**
+ * El Catastro escribe a veces el artículo del paraje al final («NAVAS LAS»,
+ * «VEGA LA»): se pasa delante («LAS NAVAS»).
+ */
+export const fixParaje = (s: string | null) =>
+  s?.replace(/^(.+?)(?<! DE),? (EL|LA|LOS|LAS)$/, "$2 $1") ?? null;
 
 /** «LABOR O LABRADÍO SECANO» → «Labor o labradío secano». */
 export const sentenceCase = (s: string) =>
@@ -69,7 +88,9 @@ function shortAddress(dir: Record<string, string> | undefined): string | null {
 }
 
 /** Agrupa las subparcelas por cultivo, de mayor a menor superficie. */
-function groupCrops(lspr: NonNullable<DnprcResult["bico"]>["lspr"]): ParcelCrop[] {
+function groupCrops(
+  lspr: NonNullable<DnprcResult["bico"]>["lspr"],
+): ParcelCrop[] {
   const byName = new Map<string, ParcelCrop>();
   for (const s of lspr ?? []) {
     const d = s.dspr;
@@ -83,7 +104,13 @@ function groupCrops(lspr: NonNullable<DnprcResult["bico"]>["lspr"]): ParcelCrop[
       prev.areaM2 = (prev.areaM2 ?? 0) + (area ?? 0);
       prev.subparcels += 1;
     } else {
-      byName.set(key, { code: d?.ccc ?? "", description, intensity, areaM2: area, subparcels: 1 });
+      byName.set(key, {
+        code: d?.ccc ?? "",
+        description,
+        intensity,
+        areaM2: area,
+        subparcels: 1,
+      });
     }
   }
   return [...byName.values()].sort((a, b) => (b.areaM2 ?? 0) - (a.areaM2 ?? 0));
@@ -100,7 +127,10 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 }
 
 /** Datos descriptivos del Catastro. Devuelve null si el servicio no conoce la referencia. */
-export async function getParcelInfo(refcat14: string, signal?: AbortSignal): Promise<ParcelInfo | null> {
+export async function getParcelInfo(
+  refcat14: string,
+  signal?: AbortSignal,
+): Promise<ParcelInfo | null> {
   const body = await getJson<{ consulta_dnprcResult?: DnprcResult }>(
     `${DNPRC}?RefCat=${encodeURIComponent(refcat14)}`,
     signal,
@@ -116,8 +146,12 @@ export async function getParcelInfo(refcat14: string, signal?: AbortSignal): Pro
 
   const rustic = dt.locs?.lors?.lorus;
   const urban = dt.locs?.lous?.lourb;
-  const debis = bi?.debi ? [bi.debi] : units.map((u) => u.debi).filter((d): d is DnprcDebi => !!d);
-  const uses = [...new Set(debis.map((d) => clean(d.luso)).filter((u): u is string => !!u))];
+  const debis = bi?.debi
+    ? [bi.debi]
+    : units.map((u) => u.debi).filter((d): d is DnprcDebi => !!d);
+  const uses = [
+    ...new Set(debis.map((d) => clean(d.luso)).filter((u): u is string => !!u)),
+  ];
   const built = debis.reduce((s, d) => s + (num(d.sfc) ?? 0), 0);
   const year = debis.map((d) => num(d.ant)).find((y) => y !== null) ?? null;
 
@@ -139,7 +173,7 @@ export async function getParcelInfo(refcat14: string, signal?: AbortSignal): Pro
     ineCode: ine,
     postalCode: clean(urban?.dp),
     postalCodeApprox: false,
-    paraje: clean(rustic?.npa),
+    paraje: fixParaje(clean(rustic?.npa)),
     polygon: clean(rustic?.cpp?.cpo),
     parcel: clean(rustic?.cpp?.cpa),
     address: shortAddress(urban?.dir),
@@ -155,12 +189,17 @@ export async function getParcelInfo(refcat14: string, signal?: AbortSignal): Pro
 }
 
 /** Código postal de la dirección más cercana a un punto (CartoCiudad). */
-export async function getPostalCode([lon, lat]: LonLat, signal?: AbortSignal): Promise<string | null> {
+export async function getPostalCode(
+  [lon, lat]: LonLat,
+  signal?: AbortSignal,
+): Promise<string | null> {
   const body = await getJson<{ postalCode?: string }>(
     `${CARTOCIUDAD}?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`,
     signal,
   );
-  return body.postalCode && /^\d{5}$/.test(body.postalCode) ? body.postalCode : null;
+  return body.postalCode && /^\d{5}$/.test(body.postalCode)
+    ? body.postalCode
+    : null;
 }
 
 /** Nombre automático: «PARAJE (Pol. X - Parc. Y)» en rústica; la dirección en urbana. */
@@ -176,7 +215,9 @@ export function autoName(info: ParcelInfo | null | undefined): string {
 /** Cultivo o aprovechamiento: los cultivos de la parcela o, si no hay, su uso. */
 export function autoCrop(info: ParcelInfo | null | undefined): string {
   if (!info) return "";
-  const names = [...new Set(info.crops.map((c) => sentenceCase(c.description)))];
+  const names = [
+    ...new Set(info.crops.map((c) => sentenceCase(c.description))),
+  ];
   if (names.length) return names.join(", ");
   return info.uses.join(", ");
 }
