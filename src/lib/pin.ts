@@ -4,13 +4,27 @@ import type { LonLat, ParcelFeature } from "./types";
 /**
  * Dónde poner el pin de una parcela en el KML.
  *
- * En la app de Google Maps, si el pin está dentro del recinto, al tocarlo se
- * abre la ficha del recinto, que no tiene «Cómo llegar». Por eso el pin va
- * justo fuera del borde: su punta, unos metros al norte del vértice más alto.
- * El dibujo del pin sube desde la punta, así que queda entero fuera de la
- * parcela y señala hacia ella. Si ahí pisa o roza otra de las parcelas del
- * KML, se prueba por otros lados.
+ * En la app de Google Maps, si debajo del pin hay recinto, al tocarlo se abre
+ * la ficha del recinto, que no tiene «Cómo llegar». Por eso el pin va en el
+ * centro de la parcela (su punto de etiqueta) y el recinto lleva un hueco
+ * redondo justo ahí: el pin queda sobre terreno «fuera» del polígono y al
+ * tocarlo se abre la ficha del pin, con su «Cómo llegar».
+ *
+ * Si la parcela es tan estrecha que no cabe el hueco, el pin va justo fuera
+ * del borde: su punta, unos metros al norte del vértice más alto. El dibujo
+ * del pin sube desde la punta, así que queda entero fuera de la parcela y
+ * señala hacia ella. Si ahí pisa o roza otra de las parcelas del KML, se
+ * prueba por otros lados.
  */
+
+/** Radio máximo del hueco bajo el pin (m). */
+const HOLE_MAX_M = 18;
+/** Radio mínimo del hueco: por debajo, el pin va fuera de la parcela (m). */
+const HOLE_MIN_M = 7;
+/** Recinto que queda, como mínimo, entre el hueco y el borde de la parcela (m). */
+const RIM_M = 3;
+/** Vértices del círculo del hueco. */
+const HOLE_SIDES = 32;
 
 const M_PER_DEG = 111_320;
 /** Separación entre el borde de la parcela y la punta del pin (m). */
@@ -99,11 +113,49 @@ function bboxOf([outer]: Polygon): Area["bbox"] {
   return [w, s, e, n];
 }
 
+export interface Pin {
+  /** Punta del pin. */
+  tip: LonLat;
+  /** Hueco que hay que abrir en el recinto `recinto` (índice en polygonsOf). */
+  hole: { recinto: number; ring: LonLat[] } | null;
+}
+
+/** Círculo cerrado de `radius` m alrededor de un punto. */
+const circle = (c: LonLat, radius: number): LonLat[] =>
+  Array.from({ length: HOLE_SIDES + 1 }, (_, i) => {
+    const a = (2 * Math.PI * (i % HOLE_SIDES)) / HOLE_SIDES;
+    return move(c, radius * Math.cos(a), radius * Math.sin(a));
+  });
+
+/**
+ * Pin en el centro de la parcela, con su hueco, o null si no cabe.
+ * `center` es el punto de etiqueta: el más alejado del borde del recinto mayor.
+ */
+function centeredPin(feature: ParcelFeature, center: LonLat): Pin | null {
+  const recintos = polygonsOf(feature);
+  const recinto = recintos.findIndex(
+    ([outer, ...holes]) => inRing(center, outer) && !holes.some((h) => inRing(center, h)),
+  );
+  if (recinto < 0) return null;
+  const room = Math.min(...recintos[recinto].map((r) => distToRing(center, r)));
+  const radius = Math.min(HOLE_MAX_M, room - RIM_M);
+  if (radius < HOLE_MIN_M) return null;
+  // El dibujo del pin sube desde la punta: la punta, algo al sur del centro,
+  // deja el pin entero dentro del hueco.
+  return { tip: move(center, 0, -radius * 0.6), hole: { recinto, ring: circle(center, radius) } };
+}
+
 /**
  * Prepara la colocación de pines para un conjunto de parcelas (`all`: todos
- * los recintos del KML). Devuelve, para cada parcela, la punta de su pin.
+ * los recintos del KML). Devuelve, para cada parcela, su pin.
  */
-export function pinPlacer(all: Polygon[]): (feature: ParcelFeature) => LonLat {
+export function pinPlacer(all: Polygon[]): (feature: ParcelFeature, center: LonLat) => Pin {
+  const outside = outsidePlacer(all);
+  return (feature, center) => centeredPin(feature, center) ?? { tip: outside(feature), hole: null };
+}
+
+/** Punta de un pin justo fuera del borde, sin pisar otras parcelas. */
+function outsidePlacer(all: Polygon[]): (feature: ParcelFeature) => LonLat {
   const areas: Area[] = all.map((rings) => ({ rings, bbox: bboxOf(rings) }));
 
   /** Parcelas cuyo recuadro queda a menos de NEAR_M de un punto. */
