@@ -108,7 +108,7 @@ fn main() {
                     if is_internal(url) {
                         return true;
                     }
-                    if matches!(url.scheme(), "http" | "https") {
+                    if matches!(url.scheme(), "http" | "https" | "mailto") {
                         use tauri_plugin_opener::OpenerExt;
                         let _ = handle.opener().open_url(url.as_str(), None::<&str>);
                     }

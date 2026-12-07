@@ -25,6 +25,7 @@ import ConnectionBanner from "./ConnectionBanner";
 import DownloadToast, { type Download, splitPath } from "./DownloadToast";
 import HelpModal from "./HelpModal";
 import ParcelTable, { fmtHa } from "./ParcelTable";
+import ShareModal from "./ShareModal";
 
 const ParcelMap = dynamic(() => import("./ParcelMap"), {
   ssr: false,
@@ -98,6 +99,7 @@ export default function CatastroApp() {
   const [download, setDownload] = useState<Download | null>(null);
   const closeDownload = useCallback(() => setDownload(null), []);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -522,6 +524,14 @@ export default function CatastroApp() {
               </button>
               <button
                 type="button"
+                onClick={() => setShareOpen(true)}
+                disabled={!parcels.length}
+                className="rounded border border-accent bg-white px-3 py-1.5 text-sm font-medium text-accent hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Compartir mapa
+              </button>
+              <button
+                type="button"
                 onClick={exportKml}
                 disabled={!parcels.length}
                 className="rounded border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
@@ -545,6 +555,7 @@ export default function CatastroApp() {
       </div>
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} parcels={parcels} />
     </div>
   );
 }

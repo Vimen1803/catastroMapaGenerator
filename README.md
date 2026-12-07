@@ -3,13 +3,16 @@
 Aplicación Next.js para consultar parcelas del **Catastro español** por referencia catastral,
 verlas sobre satélite y exportarlas a **KML** (Google My Maps) y **Excel (.xlsx)**.
 
-- **Web** (https://catastrogenerator.vercel.app/): solo la *landing* de descarga (`src/app/page.tsx`).
+- **Web** (https://catastrogenerator.vercel.app/): la *landing* de descarga (`src/app/page.tsx`) y
+  el **mapa compartido** (`/mapa`, `src/app/mapa/page.tsx`).
 - **App de escritorio** (Windows, un solo `.exe` portable hecho con Tauri): el visor completo en
   `/visor`. Se descarga desde la landing con `releases/latest/download/VisorCatastral.exe`: sube
   siempre el ejecutable con ese nombre y actualiza versión y tamaño en `src/lib/release.ts`.
 
 El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `pageExtensions` con
-`DESKTOP_BUILD=1` o en `next dev`, así que el build de Vercel no lo contiene.
+`DESKTOP_BUILD=1` o en `next dev`, así que el build de Vercel no lo contiene. El mapa compartido
+(`/mapa`) sí está en la web: tiene que existir antes de publicar una versión del `.exe` que genere
+enlaces a él.
 
 ## Funcionalidades
 
@@ -52,6 +55,17 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
     del centro de la parcela. Ubicación: enlace». El enlace abre ese punto como lugar de Google
     Maps, con sus botones Cómo llegar, Guardar, Cerca, Enviar al teléfono y Compartir. Va como
     texto plano porque My Maps no respeta los `<a>`: solo enlaza las URL.
+- **Compartir mapa**: un enlace `https://catastrogenerator.vercel.app/mapa#…` para mandar por
+  WhatsApp o correo (`src/components/ShareModal.tsx`). Quien lo abre ve las parcelas sobre el
+  satélite, con su nombre y color, y al tocar **cualquier punto** de una sale una ficha con el botón
+  **Cómo llegar** (ruta en Google Maps); también tiene la lista de parcelas y **Mi ubicación**, con
+  la distancia a cada parcela (`src/components/SharedMap.tsx`). No hace falta cuenta.
+  - Todo va en el fragmento del enlace (lo que sigue a `#`), que el navegador no envía al servidor:
+    no hay base de datos. Lleva un título opcional y, por parcela, la referencia, el color y el
+    nombre (no el cultivo ni las notas), comprimidos con `deflate-raw` y en base64url
+    (`src/lib/share.ts`); 7 parcelas ocupan unos 150 caracteres. La página pide la forma de cada
+    parcela al WFS del Catastro, como el visor.
+  - Desde `next dev` el enlace apunta al servidor local, para probarlo.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
   Color, Municipio, Provincia, Código postal, Paraje, Polígono, Parcela, Uso, Superficie_ha,
   Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
@@ -104,7 +118,8 @@ con Windows 11 y Windows 10 actualizado (si falta, la app lo avisa y ofrece la p
 Microsoft). Tampoco hay servidor: `DESKTOP_BUILD=1` exporta el sitio como estático (`out/`) y Tauri lo
 incrusta en el ejecutable.
 
-- Los enlaces externos (Cómo llegar, Ficha del Catastro, My Maps) se abren en el navegador del sistema.
+- Los enlaces externos (Cómo llegar, Ficha del Catastro, My Maps, WhatsApp) se abren en el navegador
+  del sistema, y los `mailto:` en el programa de correo.
 - El KML y el Excel se guardan en Descargas. Al terminar, un aviso verde dice el nombre del archivo
   (con «(1)», «(2)»… si ya existía) y tiene un botón **Mostrar en la carpeta**. Rust avisa a la
   página con el evento `descarga` desde `on_download` (`src-tauri/src/main.rs`,
@@ -131,12 +146,16 @@ src-tauri/                    App de escritorio (Tauri: main.rs, tauri.conf.json
 src/
   app/page.tsx                Landing de descarga (única página de la web)
   app/visor/page.desktop.tsx  Visor (solo escritorio y next dev)
+  app/mapa/page.tsx           Mapa compartido por enlace (web)
   lib/release.ts              Versión, tamaño y enlace del .exe de la última release
   lib/desktop.ts              Integración con Tauri (confirmar cierre)
   lib/catastro.ts             Cliente del WFS (navegador)
   lib/gml.ts                  Parser GML, ejes, reproyección, área y etiqueta
   lib/refcat.ts               Normalización de referencias
   lib/kml.ts                  Generador KML
+  lib/pin.ts                  Pin y hueco alrededor del pin en el KML
+  lib/share.ts                Enlace del mapa compartido (codificar y leer)
+  lib/tiles.ts                Capas base (satélite y mapa)
   lib/excel.ts                Exportación/importación Excel (ExcelJS bajo demanda)
   lib/colors.ts               Paleta y conversión de colores a KML
   lib/queue.ts                Cola con concurrencia limitada
@@ -144,6 +163,8 @@ src/
   components/ParcelTable.tsx  Tabla editable
   components/HelpModal.tsx    Modal de ayuda para Google My Maps
   components/ParcelMap.tsx    Mapa Leaflet (solo cliente)
+  components/ShareModal.tsx   Diálogo «Compartir mapa»
+  components/SharedMap.tsx    Mapa compartido para el móvil (solo cliente)
 ```
 
 Datos: © Dirección General del Catastro. Imágenes satélite: © Esri, Maxar, Earthstar Geographics.

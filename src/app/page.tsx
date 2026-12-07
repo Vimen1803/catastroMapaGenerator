@@ -34,8 +34,8 @@ const FEATURES = [
     text: "Con solo la referencia saca del Catastro el municipio, el código postal, el paraje, el polígono, la parcela y el cultivo. Puedes cambiar el nombre y elegir un color.",
   },
   {
-    title: "Llévalo a Google Maps",
-    text: "Descarga un KML para Google My Maps y abre tus parcelas en el móvil, con el botón «Cómo llegar» hasta cada una.",
+    title: "Compártelo con un enlace",
+    text: "Manda un enlace por WhatsApp: quien lo abra verá tus parcelas en el móvil y, al tocar una, Google Maps le lleva hasta ella. También puedes llevarlas a Google My Maps con un KML.",
   },
   {
     title: "Guárdalo en Excel",

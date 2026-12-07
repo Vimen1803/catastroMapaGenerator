@@ -16,6 +16,7 @@ import {
 } from "react-leaflet";
 import type { LoadedParcel } from "@/lib/types";
 import { displayName } from "@/lib/kml";
+import { BASE_LAYERS, type BaseLayer } from "@/lib/tiles";
 import ParcelCard from "./ParcelCard";
 
 export interface FocusRequest {
@@ -32,8 +33,6 @@ interface Props {
   /** Al cambiar, se recargan las teselas (p. ej. al recuperar la conexión). */
   reloadKey?: number;
 }
-
-type BaseLayer = "satellite" | "map";
 
 const SPAIN_CENTER: L.LatLngTuple = [40.2, -3.6];
 
@@ -86,23 +85,13 @@ export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKe
   return (
     <div className="relative h-full w-full">
       <MapContainer center={SPAIN_CENTER} zoom={6} className="h-full w-full" zoomControl>
-        {base === "satellite" ? (
-          <TileLayer
-            key={`sat-${reloadKey}`}
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            attribution="Imágenes © Esri, Maxar, Earthstar Geographics"
-            maxZoom={20}
-            maxNativeZoom={19}
-          />
-        ) : (
-          <TileLayer
-            key={`osm-${reloadKey}`}
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            maxZoom={20}
-            maxNativeZoom={19}
-          />
-        )}
+        <TileLayer
+          key={`${base}-${reloadKey}`}
+          url={BASE_LAYERS[base].url}
+          attribution={BASE_LAYERS[base].attribution}
+          maxZoom={20}
+          maxNativeZoom={19}
+        />
 
         <ScaleControl position="bottomleft" imperial={false} />
         <MapController parcels={parcels} focus={focus} />
@@ -139,12 +128,7 @@ export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKe
           aria-label="Capa base"
           className="flex overflow-hidden rounded border border-line bg-white text-xs font-medium"
         >
-          {(
-            [
-              ["satellite", "Satélite"],
-              ["map", "Mapa"],
-            ] as const
-          ).map(([value, label]) => (
+          {(Object.keys(BASE_LAYERS) as BaseLayer[]).map((value) => (
             <button
               key={value}
               type="button"
@@ -155,7 +139,7 @@ export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKe
                 base === value ? "bg-ink text-white" : "text-ink-2 hover:text-ink"
               }`}
             >
-              {label}
+              {BASE_LAYERS[value].label}
             </button>
           ))}
         </div>

@@ -118,8 +118,9 @@ const STEPS: Step[] = [
         solo. En la app de Google Maps del móvil lo encontrarás en{" "}
         <b>Guardados → Mapas</b>. Para ir a una parcela, toca su <b>pin</b> (no
         el recinto) y pulsa <b>Cómo llegar</b>: Google Maps traza la ruta con el
-        GPS. Si tocas el recinto, su ficha te recuerda que vayas al pin. El enlace de su descripción abre la parcela como un lugar de Google
-        Maps, con <b>Cómo llegar</b>, <b>Guardar</b> y <b>Compartir</b>. En{" "}
+        GPS. Si tocas el recinto, su ficha te recuerda que vayas al pin. El
+        enlace de su descripción abre la parcela como un lugar de Google Maps,
+        con <b>Cómo llegar</b>, <b>Guardar</b> y <b>Compartir</b>. En{" "}
         <b>Más información</b> tienes todos sus datos.
       </>
     ),
@@ -198,20 +199,29 @@ export default function HelpModal({ open, onClose }: Props) {
         </button>
       </div>
 
-      <ol className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
-        {STEPS.map((step, i) => (
-          <li key={step.title} className="flex gap-3">
-            <span className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-accent font-mono text-[12px] font-semibold text-white">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink-2">
-              <p className="text-[14px] font-medium text-ink">{step.title}</p>
-              <p className="mt-0.5">{step.body}</p>
-              <Shots shots={step.shots} />
-            </div>
-          </li>
-        ))}
-      </ol>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        <p className="rounded border border-green-200 bg-green-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-green-900">
+          <b>¿Solo quieres mandárselas a alguien?</b> Pulsa{" "}
+          <b>Compartir mapa</b>, debajo de la tabla: te da un enlace para enviar
+          por WhatsApp. Quien lo abra verá las parcelas en el móvil y, al tocar
+          cualquiera, un botón <b>Cómo llegar</b> que abre la ruta en Google
+          Maps. No necesita cuenta ni hacer estos pasos.
+        </p>
+        <ol className="mt-6 space-y-6">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="flex gap-3">
+              <span className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-accent font-mono text-[12px] font-semibold text-white">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink-2">
+                <p className="text-[14px] font-medium text-ink">{step.title}</p>
+                <p className="mt-0.5">{step.body}</p>
+                <Shots shots={step.shots} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
 
       <div className="flex shrink-0 justify-end border-t border-line px-5 py-3">
         <button
