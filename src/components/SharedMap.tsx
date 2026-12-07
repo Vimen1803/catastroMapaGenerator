@@ -17,22 +17,31 @@ import {
 import { getParcel } from "@/lib/catastro";
 import { CatastroServiceError } from "@/lib/gml";
 import { directionsUrl, placeUrl } from "@/lib/kml";
+import { getParcelInfo, getPostalCode } from "@/lib/parcelInfo";
 import { runQueue } from "@/lib/queue";
-import { decodeShare, SITE_URL, type SharedParcel } from "@/lib/share";
+import { sedeUrl } from "@/lib/refcat";
+import { decodeShare, joinFragment, SITE_URL, splitFragment, type SharedParcel } from "@/lib/share";
 import { BASE_LAYERS, type BaseLayer } from "@/lib/tiles";
-import type { LonLat, ParcelData } from "@/lib/types";
+import type { LonLat, ParcelData, ParcelInfo } from "@/lib/types";
+import InstallBanner from "./InstallBanner";
+import { ParcelFacts } from "./ParcelCard";
 
 /**
  * Mapa compartido por enlace (`/mapa#…`), pensado para el móvil de quien lo
  * recibe: sus parcelas sobre el satélite y, al tocar cualquier punto de una,
  * una ficha con un botón grande «Cómo llegar» que abre la ruta en Google Maps.
  * Las parcelas vienen en el enlace (ver share.ts) y su forma se pide al
- * Catastro desde el navegador.
+ * Catastro desde el navegador; al tocar una se piden también sus datos
+ * (municipio, paraje, cultivos…). Si el enlace marca una parcela, el mapa se
+ * abre con el zoom en ella y su ficha abierta, y la parcela abierta se guarda
+ * en la dirección: compartir desde la ficha comparte esa parcela.
  */
 
 interface Item extends SharedParcel {
   status: "loading" | "ok" | "error";
   data?: ParcelData;
+  /** Datos del Catastro: undefined = sin pedir o pidiéndose; null = no los hay. */
+  info?: ParcelInfo | null;
 }
 
 type Phase = "reading" | "invalid" | "empty" | "ready";
@@ -59,6 +68,31 @@ const nameOf = (p: SharedParcel) => p.name || p.ref;
 
 const boundsOf = (data: ParcelData[]) => L.geoJSON(data.map((d) => d.feature)).getBounds();
 
+/**
+ * Último mapa abierto («datos.referencia»). La app instalada en Android abre
+ * `/mapa` sin nada detrás (ver InstallBanner) y muestra este.
+ */
+const LAST_KEY = "mapa:ultimo";
+
+function lastMap(): string {
+  try {
+    return localStorage.getItem(LAST_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveLastMap(fragment: string) {
+  try {
+    localStorage.setItem(LAST_KEY, fragment);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+/** Hueco abajo para la ficha al encuadrar una parcela: la mitad del mapa, como mucho 380 px. */
+const cardRoom = (map: L.Map) => Math.min(map.getSize().y * 0.5, 380);
+
 /** Distancia en línea recta, en texto: «a 350 m», «a 2,3 km». */
 function distance([lat, lon]: L.LatLngTuple, [plon, plat]: LonLat): string {
   const m = L.latLng(lat, lon).distanceTo([plat, plon]);
@@ -83,8 +117,11 @@ async function load(ref: string, signal: AbortSignal): Promise<ParcelData> {
   }
 }
 
-/** Encuadra las parcelas según se cargan, hasta que el usuario mueve el mapa. */
-function AutoFit({ data }: { data: ParcelData[] }) {
+/**
+ * Encuadra las parcelas según se cargan, hasta que el usuario mueve el mapa.
+ * Con `card`, deja sitio abajo para la ficha (enlace con una parcela marcada).
+ */
+function AutoFit({ data, card }: { data: ParcelData[]; card: boolean }) {
   const map = useMap();
   const touched = useRef(false);
   const fitting = useRef(false);
@@ -102,9 +139,14 @@ function AutoFit({ data }: { data: ParcelData[] }) {
     const b = boundsOf(data);
     if (!b.isValid()) return;
     fitting.current = true;
-    map.fitBounds(b, { padding: [40, 40], maxZoom: 17, animate: false });
+    map.fitBounds(b, {
+      paddingTopLeft: [40, 40],
+      paddingBottomRight: [40, card ? cardRoom(map) : 40],
+      maxZoom: card ? 18 : 17,
+      animate: false,
+    });
     fitting.current = false;
-  }, [data, map]);
+  }, [data, card, map]);
 
   return null;
 }
@@ -120,7 +162,7 @@ function FlyTo({ focus, items }: { focus: Focus; items: Item[] }) {
     done.current = focus.token;
     map.flyToBounds(boundsOf([item.data]), {
       paddingTopLeft: [40, 40],
-      paddingBottomRight: [40, 200],
+      paddingBottomRight: [40, cardRoom(map)],
       maxZoom: 18,
       duration: 0.7,
     });
@@ -162,6 +204,17 @@ function Labels({ items }: { items: Item[] }) {
   );
 }
 
+/** Recalcula el mapa si cambia su caja (al abrir o cerrar el aviso de instalar). */
+function ResizeWatch() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 /** Tocar fuera de las parcelas cierra la ficha. */
 function ClickAway({ onClick }: { onClick: () => void }) {
   useMapEvents({ click: onClick });
@@ -193,12 +246,34 @@ export default function SharedMap() {
   const [me, setMe] = useState<Me | null>(null);
   const [locate, setLocate] = useState<"off" | "waiting" | "on" | "error">("off");
   const [meToken, setMeToken] = useState(0);
+  const [initialFocus, setInitialFocus] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const watchRef = useRef<number | null>(null);
+  /** Datos comprimidos del enlace, para reescribir la parcela marcada en la dirección. */
+  const dataRef = useRef("");
+  const initialRef = useRef<string | null>(null);
+  const infoAsked = useRef(new Set<string>());
 
   const patch = useCallback((ref: string, update: Partial<Item>) => {
     setItems((prev) => prev.map((i) => (i.ref === ref ? { ...i, ...update } : i)));
   }, []);
+
+  /** Datos del Catastro de una parcela, una sola vez (con el C.P. si ya hay geometría). */
+  const loadInfo = useCallback(
+    async (ref: string, data?: ParcelData) => {
+      if (infoAsked.current.has(ref)) return;
+      infoAsked.current.add(ref);
+      const signal = controllerRef.current?.signal;
+      let info = await getParcelInfo(ref, signal).catch(() => null);
+      if (info && !info.postalCode && data) {
+        const postalCode = await getPostalCode(data.labelPoint, signal).catch(() => null);
+        if (postalCode) info = { ...info, postalCode, postalCodeApprox: true };
+      }
+      if (!signal?.aborted) patch(ref, { info });
+    },
+    [patch],
+  );
 
   const fetchAll = useCallback(
     (refs: string[], signal: AbortSignal) =>
@@ -208,14 +283,16 @@ export default function SharedMap() {
           patch(ref, { status: "loading" });
           try {
             const data = await load(ref, signal);
-            if (!signal.aborted) patch(ref, { status: "ok", data });
+            if (signal.aborted) return;
+            patch(ref, { status: "ok", data });
+            if (ref === initialRef.current) void loadInfo(ref, data);
           } catch {
             if (!signal.aborted) patch(ref, { status: "error" });
           }
         },
         { concurrency: CONCURRENCY, signal },
       ),
-    [patch],
+    [patch, loadInfo],
   );
 
   // Las parcelas vienen en el fragmento del enlace (y cambian si cambia).
@@ -225,9 +302,13 @@ export default function SharedMap() {
       const controller = new AbortController();
       controllerRef.current = controller;
       setPhase("reading");
+      if (!window.location.hash.replace("#", "") && lastMap()) {
+        window.history.replaceState(null, "", `#${lastMap()}`);
+      }
+      const fragment = splitFragment(window.location.hash);
       let shared;
       try {
-        shared = await decodeShare(window.location.hash);
+        shared = await decodeShare(fragment.data);
       } catch {
         if (!controller.signal.aborted) {
           setTitle("");
@@ -236,8 +317,14 @@ export default function SharedMap() {
         return;
       }
       if (controller.signal.aborted) return;
+      const focus = shared.parcels.some((p) => p.ref === fragment.focus) ? fragment.focus : null;
+      dataRef.current = fragment.data;
+      initialRef.current = focus;
+      infoAsked.current.clear();
+      setInitialFocus(focus);
       setTitle(shared.title);
-      setSelected(null);
+      setSelected(focus);
+      setHinted(!!focus);
       setItems(shared.parcels.map((p) => ({ ...p, status: "loading" })));
       setPhase(shared.parcels.length ? "ready" : "empty");
       void fetchAll(
@@ -257,6 +344,15 @@ export default function SharedMap() {
     document.title = `${title || "Mapa de parcelas"} · Visor catastral`;
   }, [title]);
 
+  // La parcela abierta va en la dirección («#datos.referencia»), sin recargar:
+  // compartir o guardar la página la conserva.
+  useEffect(() => {
+    if (phase !== "ready" || !dataRef.current) return;
+    const hash = `#${joinFragment({ data: dataRef.current, focus: selected })}`;
+    if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
+    saveLastMap(hash.slice(1));
+  }, [selected, phase]);
+
   // Deja de seguir la posición al salir.
   useEffect(
     () => () => {
@@ -270,11 +366,44 @@ export default function SharedMap() {
   const failed = items.filter((i) => i.status === "error");
   const totalHa = loaded.reduce((s, d) => s + d.areaHa, 0);
   const current = items.find((i) => i.ref === selected && i.data);
+  const focusItem = initialFocus ? items.find((i) => i.ref === initialFocus) : undefined;
+  // Enlace con parcela marcada: se encuadra solo esa (si no se puede cargar, todas).
+  const fitData = useMemo(
+    () =>
+      focusItem && focusItem.status !== "error" ? (focusItem.data ? [focusItem.data] : []) : loaded,
+    [focusItem, loaded],
+  );
 
-  const select = useCallback((ref: string) => {
-    setSelected(ref);
-    setHinted(true);
-  }, []);
+  const select = useCallback(
+    (ref: string) => {
+      setSelected(ref);
+      setHinted(true);
+      setShareNote(null);
+      void loadInfo(ref, items.find((i) => i.ref === ref)?.data);
+    },
+    [items, loadInfo],
+  );
+
+  /** Comparte la parcela abierta: menú del móvil (WhatsApp…) o, si no hay, copia el enlace. */
+  const shareCurrent = async (name: string) => {
+    const url = window.location.href;
+    const text = `${name}. Abre el enlace y pulsa «Cómo llegar» para ir.`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: name, text, url });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNote("Enlace copiado");
+    } catch {
+      setShareNote("No se ha podido copiar el enlace");
+    }
+    window.setTimeout(() => setShareNote(null), 2500);
+  };
 
   const pick = (ref: string) => {
     select(ref);
@@ -373,6 +502,8 @@ export default function SharedMap() {
         </div>
       </header>
 
+      <InstallBanner />
+
       <main className="relative min-h-0 flex-1">
         <MapContainer center={SPAIN_CENTER} zoom={6} className="h-full w-full">
           <TileLayer
@@ -383,9 +514,10 @@ export default function SharedMap() {
             maxNativeZoom={19}
           />
           <ScaleControl position="bottomleft" imperial={false} />
+          <ResizeWatch />
           {/* Antes que AutoFit: tiene que escuchar ya el zoom del primer encuadre. */}
           <Labels items={items} />
-          <AutoFit data={loaded} />
+          <AutoFit data={fitData} card={!!focusItem && focusItem.status !== "error"} />
           <FlyTo focus={focus} items={items} />
           <FlyToMe me={me} token={meToken} />
           <ClickAway onClick={() => setSelected(null)} />
@@ -543,9 +675,13 @@ export default function SharedMap() {
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base leading-snug font-semibold">{nameOf(current)}</h2>
                   <p className="mt-0.5 text-xs text-ink-2">
-                    <span className="font-mono">{current.ref}</span> · {fmtHa(current.data.areaHa)}{" "}
-                    ha
-                    {me && ` · ${distance(me.pos, current.data.labelPoint)}`}
+                    {[
+                      current.info?.municipality,
+                      `${fmtHa(current.data.areaHa)} ha`,
+                      me && distance(me.pos, current.data.labelPoint),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </div>
                 <button
@@ -572,14 +708,50 @@ export default function SharedMap() {
                   </svg>
                   Cómo llegar
                 </a>
-                <a
-                  href={placeUrl(current.data.labelPoint)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center rounded-md border border-line px-3 text-sm font-medium text-ink hover:border-slate-400"
+                <button
+                  type="button"
+                  onClick={() => void shareCurrent(nameOf(current))}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 text-sm font-medium text-ink hover:border-slate-400"
                 >
-                  Ver en Maps
-                </a>
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden
+                    className="size-4 fill-none stroke-current stroke-2"
+                  >
+                    <path
+                      d="M12 3v12m0-12L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  Compartir
+                </button>
+              </div>
+              {shareNote && (
+                <p role="status" className="mt-2 text-center text-xs font-medium text-accent">
+                  {shareNote}
+                </p>
+              )}
+
+              {/* Datos del Catastro */}
+              <div className="mt-3 max-h-[28dvh] overflow-y-auto border-t border-line pt-2 text-[12px] leading-snug">
+                {current.info === undefined ? (
+                  <p className="py-1 text-ink-2">Cargando datos del Catastro…</p>
+                ) : (
+                  <ParcelFacts
+                    refcat={current.ref}
+                    areaHa={current.data.areaHa}
+                    info={current.info}
+                  />
+                )}
+                <div className="mt-2.5 flex gap-4 border-t border-slate-200 pt-2 text-[12px] font-medium text-accent">
+                  <a href={placeUrl(current.data.labelPoint)} target="_blank" rel="noreferrer">
+                    Ver en Google Maps
+                  </a>
+                  <a href={sedeUrl(current.ref)} target="_blank" rel="noreferrer">
+                    Ficha del Catastro
+                  </a>
+                </div>
               </div>
             </div>
           </div>

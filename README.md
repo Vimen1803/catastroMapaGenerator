@@ -33,8 +33,9 @@ enlaces a él.
   hasta la parcela.
 - Consultas en cola con un máximo de **4 peticiones simultáneas** y progreso discreto en la barra.
 - **Mapa** (react-leaflet, cargado con `ssr: false`): satélite Esri World Imagery u OpenStreetMap,
-  interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos y
-  un botón **Cómo llegar** (ruta en Google Maps hasta un punto interior de la parcela).
+  interruptor de etiquetas permanentes con el nombre de cada parcela y popup con todos los datos, un
+  botón **Cómo llegar** (ruta en Google Maps hasta un punto interior de la parcela) y otro
+  **Compartir**, que abre «Compartir mapa» con esa parcela ya marcada.
 - **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso,
   con capturas reales, la importación en Google My Maps (`src/assets/help/`).
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
@@ -58,8 +59,19 @@ enlaces a él.
 - **Compartir mapa**: un enlace `https://catastrogenerator.vercel.app/mapa#…` para mandar por
   WhatsApp o correo (`src/components/ShareModal.tsx`). Quien lo abre ve las parcelas sobre el
   satélite, con su nombre y color, y al tocar **cualquier punto** de una sale una ficha con el botón
-  **Cómo llegar** (ruta en Google Maps); también tiene la lista de parcelas y **Mi ubicación**, con
-  la distancia a cada parcela (`src/components/SharedMap.tsx`). No hace falta cuenta.
+  **Cómo llegar** (ruta en Google Maps), los datos de la parcela pedidos en ese momento al Catastro
+  (los mismos que en el visor) y un botón **Compartir** (menú del móvil o copiar el enlace); también
+  tiene la lista de parcelas y **Mi ubicación**, con la distancia a cada parcela
+  (`src/components/SharedMap.tsx`). No hace falta cuenta.
+  - En el diálogo se puede elegir una parcela: el enlace la abre marcada, con su ficha abierta y el
+    zoom puesto en ella. Va tras los datos como `.REFERENCIA`, sin comprimir, y la página la cambia
+    en la dirección al tocar otra parcela: compartir desde la ficha comparte la que está abierta.
+  - **Instalar en el móvil** (`src/components/InstallBanner.tsx`): en el móvil sale un aviso para
+    ponerlo en la pantalla de inicio. En Android usa el diálogo del navegador (`beforeinstallprompt`,
+    manifiesto `public/mapa.webmanifest`, que solo se pone fuera de Apple); la app instalada abre
+    `/mapa` y muestra el último mapa visto, guardado en `localStorage`. En el iPhone explica el paso
+    de Compartir → «Añadir a pantalla de inicio»; sin manifiesto, el icono guarda el enlace entero.
+    No sale en el ordenador, ya instalado, ni en una semana tras cerrarlo.
   - Todo va en el fragmento del enlace (lo que sigue a `#`), que el navegador no envía al servidor:
     no hay base de datos. Lleva un título opcional y, por parcela, la referencia, el color y el
     nombre (no el cultivo ni las notas), comprimidos con `deflate-raw` y en base64url
@@ -165,6 +177,8 @@ src/
   components/ParcelMap.tsx    Mapa Leaflet (solo cliente)
   components/ShareModal.tsx   Diálogo «Compartir mapa»
   components/SharedMap.tsx    Mapa compartido para el móvil (solo cliente)
+  components/InstallBanner.tsx Aviso «Instalar en la pantalla de inicio» del mapa compartido
+public/mapa.webmanifest       Manifiesto de la app del mapa compartido (iconos en public/icons/)
 ```
 
 Datos: © Dirección General del Catastro. Imágenes satélite: © Esri, Maxar, Earthstar Geographics.

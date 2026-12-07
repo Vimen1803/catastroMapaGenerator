@@ -99,7 +99,16 @@ export default function CatastroApp() {
   const [download, setDownload] = useState<Download | null>(null);
   const closeDownload = useCallback(() => setDownload(null), []);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
+  /** «Compartir mapa»: abierto o no, y la parcela que el enlace abre marcada. */
+  const [share, setShare] = useState<{ open: boolean; focus: string | null; key: number }>({
+    open: false,
+    focus: null,
+    key: 0,
+  });
+  const openShare = useCallback(
+    (focus: string | null) => setShare((s) => ({ open: true, focus, key: s.key + 1 })),
+    [],
+  );
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -477,8 +486,8 @@ export default function CatastroApp() {
                 <span className={notice.tone === "error" ? "text-red-700" : ""}>{notice.text}</span>
               ) : (
                 <span>
-                  Excel (.xlsx) con columna de Referencia Catastral y, opcionalmente, Nombre, Cultivo,
-                  Notas y Color.
+                  Excel (.xlsx) con columna de Referencia Catastral y, opcionalmente, Nombre,
+                  Cultivo, Notas y Color.
                 </span>
               )}
               {!rows.length && !text && (
@@ -508,8 +517,8 @@ export default function CatastroApp() {
           {/* Resumen y descargas */}
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 py-2.5">
             <span className="text-xs text-ink-2">
-              {rows.length} {rows.length === 1 ? "parcela" : "parcelas"} · {parcels.length}{" "}
-              cargadas · Total{" "}
+              {rows.length} {rows.length === 1 ? "parcela" : "parcelas"} · {parcels.length} cargadas
+              · Total{" "}
               <span className="font-mono font-medium text-ink tabular-nums">{fmtHa(totalHa)}</span>{" "}
               ha
             </span>
@@ -524,7 +533,7 @@ export default function CatastroApp() {
               </button>
               <button
                 type="button"
-                onClick={() => setShareOpen(true)}
+                onClick={() => openShare(null)}
                 disabled={!parcels.length}
                 className="rounded border border-accent bg-white px-3 py-1.5 text-sm font-medium text-accent hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -550,12 +559,19 @@ export default function CatastroApp() {
             onSelect={selectFromMap}
             focus={focus}
             reloadKey={reconnects}
+            onShare={openShare}
           />
         </main>
       </div>
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} parcels={parcels} />
+      <ShareModal
+        key={share.key}
+        open={share.open}
+        initialFocus={share.focus}
+        onClose={() => setShare((s) => ({ ...s, open: false }))}
+        parcels={parcels}
+      />
     </div>
   );
 }

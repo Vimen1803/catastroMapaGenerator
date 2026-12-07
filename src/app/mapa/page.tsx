@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   // Cada enlace es privado de quien lo recibe: nada que indexar.
   robots: { index: false, follow: false },
   openGraph: { title: "Mapa de parcelas", description, siteName: "Visor catastral" },
+  // Para «Añadir a pantalla de inicio» en el iPhone (el manifiesto lo pone InstallBanner).
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { title: "Parcelas", capable: true },
 };
 
 /** Mapa compartido: las parcelas van en el fragmento del enlace (ver lib/share.ts). */

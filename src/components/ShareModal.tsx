@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { displayName } from "@/lib/kml";
 import { shareUrl } from "@/lib/share";
 import type { LoadedParcel } from "@/lib/types";
 
@@ -8,6 +9,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   parcels: LoadedParcel[];
+  /** Parcela (id) que el enlace abre marcada y con zoom, p. ej. al compartir desde su ficha. */
+  initialFocus?: string | null;
 }
 
 /** Copia al portapapeles; si el navegador no deja, selecciona y usa execCommand. */
@@ -27,10 +30,14 @@ async function copy(text: string, input: HTMLInputElement | null): Promise<boole
  * mandárselo a quien tenga que ir (por WhatsApp, correo…). Quien lo abre ve
  * las parcelas en el móvil y, al tocar una, el botón «Cómo llegar».
  */
-export default function ShareModal({ open, onClose, parcels }: Props) {
+export default function ShareModal({ open, onClose, parcels, initialFocus = null }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
+  // Se monta de nuevo en cada apertura (key): toma la parcela con la que se abre.
+  const [focusId, setFocusId] = useState(initialFocus ?? "");
+  const focused = parcels.find((p) => p.id === focusId) ?? null;
+  const focusRef = focused?.data.refcat ?? null;
   const [url, setUrl] = useState("");
   const [copied, setCopied] = useState<"ok" | "error" | null>(null);
 
@@ -44,7 +51,7 @@ export default function ShareModal({ open, onClose, parcels }: Props) {
   useEffect(() => {
     if (!open) return;
     let stale = false;
-    void shareUrl(title, parcels).then((u) => {
+    void shareUrl(title, parcels, focusRef).then((u) => {
       if (!stale) {
         setUrl(u);
         setCopied(null);
@@ -53,9 +60,11 @@ export default function ShareModal({ open, onClose, parcels }: Props) {
     return () => {
       stale = true;
     };
-  }, [open, title, parcels]);
+  }, [open, title, parcels, focusRef]);
 
-  const message = `${title || "Mapa de parcelas"}. Toca una parcela para ver cómo llegar: ${url}`;
+  const message = focused
+    ? `${displayName(focused)}. Abre el enlace y pulsa «Cómo llegar» para ir: ${url}`
+    : `${title || "Mapa de parcelas"}. Toca una parcela para ver cómo llegar: ${url}`;
   const n = parcels.length;
 
   return (
@@ -100,6 +109,28 @@ export default function ShareModal({ open, onClose, parcels }: Props) {
             placeholder="Por ejemplo: Fincas de Juan"
             className="mt-1 w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-sm focus:border-accent focus:bg-white focus:outline-none"
           />
+        </label>
+
+        <label className="block">
+          <span className="text-[13px] font-medium">Abrir con una parcela marcada</span>
+          <select
+            value={focused ? focusId : ""}
+            onChange={(e) => setFocusId(e.target.value)}
+            className="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm focus:border-accent focus:bg-white focus:outline-none"
+          >
+            <option value="">Ninguna: se ven todas las parcelas</option>
+            {parcels.map((p) => (
+              <option key={p.id} value={p.id}>
+                {displayName(p)}
+              </option>
+            ))}
+          </select>
+          {focused && (
+            <span className="mt-1 block text-xs text-ink-2">
+              El mapa se abrirá con el zoom en esta parcela y su ficha abierta, con el botón{" "}
+              <b>Cómo llegar</b>. Las demás parcelas también se verán.
+            </span>
+          )}
         </label>
 
         <div>

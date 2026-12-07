@@ -14,6 +14,11 @@ import type { LoadedParcel } from "./types";
  * Formato antes de comprimir, en líneas separadas por \n:
  *   1<TAB>título
  *   referencia<TAB>RRGGBB<TAB>nombre      (una línea por parcela)
+ *
+ * Tras los datos puede ir «.referencia»: la parcela que el mapa abre marcada,
+ * con su ficha y el zoom puesto en ella. Va sin comprimir (el «.» no existe en
+ * base64url) para que la página la cambie al tocar otra parcela sin
+ * recomprimir nada: así, compartir desde el mapa comparte la parcela abierta.
  */
 
 export const SITE_URL = "https://catastrogenerator.vercel.app";
@@ -34,6 +39,20 @@ export interface SharedMap {
   title: string;
   parcels: SharedParcel[];
 }
+
+/** Fragmento de un enlace: los datos (comprimidos) y la parcela marcada. */
+export interface ShareFragment {
+  data: string;
+  focus: string | null;
+}
+
+/** Separa «datos.referencia» (con o sin «#»). */
+export function splitFragment(fragment: string): ShareFragment {
+  const [data = "", ref = ""] = fragment.replace(/^#/, "").trim().split(".");
+  return { data, focus: normalizeRefcat(ref).refcat };
+}
+
+export const joinFragment = ({ data, focus }: ShareFragment) => (focus ? `${data}.${focus}` : data);
 
 const clean = (s: string) => s.replace(/[\t\r\n]+/g, " ").trim();
 
@@ -66,9 +85,8 @@ export async function encodeShare({ title, parcels }: SharedMap): Promise<string
   return toBase64Url(await pipe(bytes, new CompressionStream("deflate-raw")));
 }
 
-/** Lee el fragmento de un enlace compartido (con o sin «#»). Lanza si no es válido. */
-export async function decodeShare(fragment: string): Promise<SharedMap> {
-  const raw = fragment.replace(/^#/, "").trim();
+/** Lee los datos de un enlace (sin la parcela marcada: ver splitFragment). Lanza si no son válidos. */
+export async function decodeShare(raw: string): Promise<SharedMap> {
   if (!raw) return { title: "", parcels: [] };
   const bytes = await pipe(fromBase64Url(raw), new DecompressionStream("deflate-raw"));
   const [head = "", ...rows] = new TextDecoder().decode(bytes).split("\n");
@@ -98,8 +116,13 @@ export function shareBase(): string {
   return `${SITE_URL}${SHARE_PATH}`;
 }
 
-export async function shareUrl(title: string, parcels: LoadedParcel[]): Promise<string> {
-  const fragment = await encodeShare({
+/** Enlace al mapa con `parcels`; `focus` (referencia) la abre marcada y con zoom. */
+export async function shareUrl(
+  title: string,
+  parcels: LoadedParcel[],
+  focus: string | null = null,
+): Promise<string> {
+  const data = await encodeShare({
     title,
     parcels: parcels.map((p) => ({
       ref: p.data.refcat,
@@ -107,5 +130,5 @@ export async function shareUrl(title: string, parcels: LoadedParcel[]): Promise<
       color: p.color,
     })),
   });
-  return `${shareBase()}#${fragment}`;
+  return `${shareBase()}#${joinFragment({ data, focus })}`;
 }

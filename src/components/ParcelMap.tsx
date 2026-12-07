@@ -32,6 +32,8 @@ interface Props {
   focus: FocusRequest;
   /** Al cambiar, se recargan las teselas (p. ej. al recuperar la conexión). */
   reloadKey?: number;
+  /** «Compartir» en la ficha de una parcela. */
+  onShare?: (id: string) => void;
 }
 
 const SPAIN_CENTER: L.LatLngTuple = [40.2, -3.6];
@@ -78,7 +80,14 @@ function Labels({ parcels }: { parcels: LoadedParcel[] }) {
   ));
 }
 
-export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKey = 0 }: Props) {
+export default function ParcelMap({
+  parcels,
+  selected,
+  onSelect,
+  focus,
+  reloadKey = 0,
+  onShare,
+}: Props) {
   const [base, setBase] = useState<BaseLayer>("satellite");
   const [labels, setLabels] = useState(true);
 
@@ -112,7 +121,7 @@ export default function ParcelMap({ parcels, selected, onSelect, focus, reloadKe
               eventHandlers={{ click: () => onSelect(p.id) }}
             >
               <Popup maxWidth={340} autoPanPaddingTopLeft={[12, 56]}>
-                <ParcelCard parcel={p} />
+                <ParcelCard parcel={p} onShare={onShare && (() => onShare(p.id))} />
               </Popup>
             </GeoJSON>
           );
