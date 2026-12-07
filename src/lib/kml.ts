@@ -3,18 +3,22 @@
  *
  * Dos carpetas, que My Maps convierte en capas en este mismo orden:
  *  1. "Ubicaciones de Parcelas": un pin por parcela, del mismo color, en su
- *     punto de etiqueta (siempre dentro del recinto). En la app de Google Maps
- *     los polígonos no tienen punto al que ir: su «Cómo llegar» no hace nada.
- *     El pin sí. Va primero porque, al tocar, gana la capa de más arriba: así
- *     se abre la ficha del pin aunque esté encima de su parcela.
- *  2. "Polígonos de Parcelas": un Placemark por parcela con su color y metadatos.
+ *     centro (ver pin.ts). En la app de Google Maps los polígonos no tienen
+ *     punto al que ir: su «Cómo llegar» no hace nada. El pin sí. Va primero
+ *     porque, al tocar, gana la capa de más arriba: así se abre la ficha del
+ *     pin aunque esté encima de su parcela.
+ *  2. "Polígonos de Parcelas": un Placemark por parcela con su color y
+ *     metadatos, con un hueco redondo alrededor del pin para que un toque que
+ *     no acierte del todo en el pin no abra la ficha del recinto.
  *
- * La descripción de ambos es solo «Cómo llegar: <enlace>», que abre el punto
- * como lugar de Google Maps; los datos van en ExtendedData.
+ * La descripción del pin es «Cómo llegar: <enlace>», que abre el punto como
+ * lugar de Google Maps; la del recinto dice además que, para llegar, hay que
+ * tocar el pin. Los datos van en ExtendedData.
  */
 import type { Position } from "geojson";
 import type { LoadedParcel, ParcelInfo } from "./types";
 import { DEFAULT_COLOR, kmlColor, normalizeColor } from "./colors";
+import { type Pin, pinOf, polygonsOf } from "./pin";
 
 const esc = (s: string) =>
   s
@@ -115,6 +119,16 @@ function fields(p: LoadedParcel): [string, string][] {
 const description = (p: LoadedParcel) =>
   esc(`Cómo llegar: ${placeUrl(p.data.labelPoint)}`);
 
+/**
+ * En la app de Google Maps la ficha del recinto no lleva a ningún sitio y su
+ * enlace no se puede pulsar: dice qué tocar para llegar. Va en una sola línea
+ * porque My Maps junta las líneas de la descripción.
+ */
+const polygonDescription = (p: LoadedParcel) =>
+  esc(
+    `Para llegar, toca el pin del centro de la parcela. Ubicación: ${placeUrl(p.data.labelPoint)}`,
+  );
+
 function extendedData(p: LoadedParcel): string {
   const list = fields(p);
   return `<ExtendedData>${list
@@ -122,9 +136,11 @@ function extendedData(p: LoadedParcel): string {
     .join("")}</ExtendedData>`;
 }
 
-function polygonPlacemark(p: LoadedParcel): string {
-  const g = p.data.feature.geometry;
-  const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+function polygonPlacemark(p: LoadedParcel, { hole }: Pin): string {
+  // El hueco alrededor del pin, como un anillo interior más de su recinto.
+  const polys = polygonsOf(p.data.feature).map((rings, i) =>
+    hole?.recinto === i ? [...rings, hole.ring] : rings,
+  );
   const color = normalizeColor(p.color) ?? DEFAULT_COLOR;
   const geometry =
     polys.length === 1
@@ -133,7 +149,7 @@ function polygonPlacemark(p: LoadedParcel): string {
   return [
     `<Placemark>`,
     `<name>${esc(displayName(p))}</name>`,
-    `<description>${description(p)}</description>`,
+    `<description>${polygonDescription(p)}</description>`,
     `<styleUrl>#${styleId(color)}</styleUrl>`,
     extendedData(p),
     geometry,
@@ -141,8 +157,8 @@ function polygonPlacemark(p: LoadedParcel): string {
   ].join("");
 }
 
-function pinPlacemark(p: LoadedParcel): string {
-  const [lon, lat] = p.data.labelPoint;
+function pinPlacemark(p: LoadedParcel, { tip }: Pin): string {
+  const [lon, lat] = tip;
   const color = normalizeColor(p.color) ?? DEFAULT_COLOR;
   return [
     `<Placemark>`,
@@ -162,6 +178,7 @@ export function buildKml(
   const colors = [
     ...new Set(parcels.map((p) => normalizeColor(p.color) ?? DEFAULT_COLOR)),
   ];
+  const pins = parcels.map((p) => pinOf(p.data.feature, p.data.labelPoint));
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<kml xmlns="http://www.opengis.net/kml/2.2">`,
@@ -170,10 +187,10 @@ export function buildKml(
     ...colors.map(polygonStyle),
     ...colors.map(pinStyle),
     `<Folder><name>Ubicaciones de Parcelas</name>`,
-    ...parcels.map(pinPlacemark),
+    ...parcels.map((p, i) => pinPlacemark(p, pins[i])),
     `</Folder>`,
     `<Folder><name>Polígonos de Parcelas</name>`,
-    ...parcels.map(polygonPlacemark),
+    ...parcels.map((p, i) => polygonPlacemark(p, pins[i])),
     `</Folder>`,
     `</Document>`,
     `</kml>`,

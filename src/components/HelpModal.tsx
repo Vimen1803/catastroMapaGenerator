@@ -83,7 +83,9 @@ const STEPS: Step[] = [
         Aparecerán tus parcelas con sus colores en dos capas:{" "}
         <i>Ubicaciones de Parcelas</i> (un pin en el centro de cada una) y{" "}
         <i>Polígonos de Parcelas</i> (los recintos). Deja la de los pines
-        arriba: así, al tocar un pin se abre el pin y no la parcela.
+        arriba: así, al tocar un pin se abre el pin y no la parcela. Cada pin
+        está dentro de un círculo sin relleno: si el dedo cae un poco al lado
+        del pin, no se abre nada y basta con volver a tocar.
       </>
     ),
     shots: [
@@ -116,7 +118,7 @@ const STEPS: Step[] = [
         solo. En la app de Google Maps del móvil lo encontrarás en{" "}
         <b>Guardados → Mapas</b>. Para ir a una parcela, toca su <b>pin</b> (no
         el recinto) y pulsa <b>Cómo llegar</b>: Google Maps traza la ruta con el
-        GPS. El enlace de su descripción abre la parcela como un lugar de Google
+        GPS. Si tocas el recinto, su ficha te recuerda que vayas al pin. El enlace de su descripción abre la parcela como un lugar de Google
         Maps, con <b>Cómo llegar</b>, <b>Guardar</b> y <b>Compartir</b>. En{" "}
         <b>Más información</b> tienes todos sus datos.
       </>
@@ -124,7 +126,7 @@ const STEPS: Step[] = [
     shots: [
       {
         src: imgResultado,
-        alt: "Parcelas importadas en My Maps con su nombre encima y un pin en el centro de cada una",
+        alt: "Parcelas importadas en My Maps con su nombre encima y un pin dentro de un círculo en el centro de cada una",
       },
     ],
   },

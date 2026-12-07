@@ -42,9 +42,16 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
     app da prioridad a la capa de arriba y abre la ficha del pin, no la del recinto.
   - *Polígonos de Parcelas*: polígonos con su color, nombre y datos (ExtendedData). En My Maps,
     el nombre encima de cada recinto se pone con **Establecer etiquetas → nombre** en esta capa.
-  - La descripción de cada elemento es solo «Cómo llegar: enlace». El enlace abre ese punto como
-    lugar de Google Maps, con sus botones Cómo llegar, Guardar, Cerca, Enviar al teléfono y
-    Compartir. Va como texto plano porque My Maps no respeta los `<a>`: solo enlaza las URL.
+    Cada recinto lleva un hueco redondo alrededor de su pin (hasta 30 m de radio y el 75 % de la
+    distancia al borde; sin hueco si no caben 6 m, `src/lib/pin.ts`): el pin de My Maps es
+    pequeño y no se puede agrandar desde el KML, así que un toque que no lo acierta cae en el
+    hueco y no abre la ficha del recinto. La punta del pin va algo al sur del centro para que el
+    dibujo quede dentro del círculo. My Maps mide el área sin el hueco: la superficie real está
+    en el dato «Superficie (ha)».
+  - La descripción del pin es «Cómo llegar: enlace», y la del recinto, «Para llegar, toca el pin
+    del centro de la parcela. Ubicación: enlace». El enlace abre ese punto como lugar de Google
+    Maps, con sus botones Cómo llegar, Guardar, Cerca, Enviar al teléfono y Compartir. Va como
+    texto plano porque My Maps no respeta los `<a>`: solo enlaza las URL.
 - **Descargar Excel** (`parcelas_actualizadas.xlsx`): Referencia Catastral, Nombre, Cultivo, Notas,
   Color, Municipio, Provincia, Código postal, Paraje, Polígono, Parcela, Uso, Superficie_ha,
   Latitud_Centroide, Longitud_Centroide y Estado; listo para volver a subirse.
