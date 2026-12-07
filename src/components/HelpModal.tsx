@@ -81,8 +81,9 @@ const STEPS: Step[] = [
         y elige{" "}
         <code className="font-mono text-[12px]">parcelas_catastro.kml</code>.
         Aparecerán tus parcelas con sus colores en dos capas:{" "}
-        <i>Polígonos de Parcelas</i> (los recintos) y{" "}
-        <i>Ubicaciones de Parcelas</i> (un pin en el centro de cada una).
+        <i>Ubicaciones de Parcelas</i> (un pin en el centro de cada una) y{" "}
+        <i>Polígonos de Parcelas</i> (los recintos). Deja la de los pines
+        arriba: así, al tocar un pin se abre el pin y no la parcela.
       </>
     ),
     shots: [
@@ -113,8 +114,8 @@ const STEPS: Step[] = [
       <>
         Ponle un título al mapa pulsando en <i>Mapa sin nombre</i>. Se guarda
         solo. En la app de Google Maps del móvil lo encontrarás en{" "}
-        <b>Guardados → Mapas</b>. Para ir a una parcela, toca su <b>pin</b> (está en
-        un pequeño círculo sin color, para que no se toque el recinto) y pulsa <b>Cómo llegar</b>: Google Maps traza la ruta con el
+        <b>Guardados → Mapas</b>. Para ir a una parcela, toca su <b>pin</b> (no
+        el recinto) y pulsa <b>Cómo llegar</b>: Google Maps traza la ruta con el
         GPS. El enlace de su descripción abre la parcela como un lugar de Google
         Maps, con <b>Cómo llegar</b>, <b>Guardar</b> y <b>Compartir</b>. En{" "}
         <b>Más información</b> tienes todos sus datos.

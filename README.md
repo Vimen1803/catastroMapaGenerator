@@ -35,15 +35,13 @@ El visor usa la extensión `.desktop.tsx`: `next.config.ts` solo la incluye en `
 - **Ayuda integrada**: el enlace «¿Cómo subir a Google Maps?» de la cabecera explica paso a paso,
   con capturas reales, la importación en Google My Maps (`src/assets/help/`).
 - **Descargar KML** (`parcelas_catastro.kml`) para Google My Maps, con dos carpetas:
-  - *Polígonos de Parcelas*: polígonos con su color, nombre y datos (ExtendedData).
   - *Ubicaciones de Parcelas*: un pin por parcela, del mismo color, en el centro de la parcela
-    (`src/lib/pin.ts`). En la app de Google Maps los polígonos no tienen punto al que ir y su «Cómo
-    llegar» no hace nada; el del pin sí traza la ruta, pero solo si al tocarlo no hay un recinto
-    debajo (si no, la app abre la ficha del recinto). Por eso el recinto lleva un hueco redondo
-    (7–18 m de radio) bajo el pin, y así funciona también con parcelas pegadas. Si la parcela es
-    tan estrecha que el hueco no cabe, el pin va justo fuera del borde, sin pisar otras parcelas.
-    En My Maps, el nombre encima de cada recinto se pone con
-    **Establecer etiquetas → nombre** en la capa *Polígonos de Parcelas*.
+    (su punto de etiqueta). En la app de Google Maps los polígonos no tienen punto al que ir y su
+    «Cómo llegar» no hace nada; el del pin sí traza la ruta. Esta carpeta va primero en el KML, y
+    My Maps la importa como la capa de arriba: al tocar un pin que está encima de su parcela, la
+    app da prioridad a la capa de arriba y abre la ficha del pin, no la del recinto.
+  - *Polígonos de Parcelas*: polígonos con su color, nombre y datos (ExtendedData). En My Maps,
+    el nombre encima de cada recinto se pone con **Establecer etiquetas → nombre** en esta capa.
   - La descripción de cada elemento es solo «Cómo llegar: enlace». El enlace abre ese punto como
     lugar de Google Maps, con sus botones Cómo llegar, Guardar, Cerca, Enviar al teléfono y
     Compartir. Va como texto plano porque My Maps no respeta los `<a>`: solo enlaza las URL.

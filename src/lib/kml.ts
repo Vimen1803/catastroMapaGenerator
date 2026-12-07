@@ -1,13 +1,13 @@
 /**
  * Generador KML pensado para Google My Maps y la app de Google Maps.
  *
- * Dos carpetas:
- *  1. "Polígonos de Parcelas": un Placemark por parcela con su color y metadatos.
- *  2. "Ubicaciones de Parcelas": un pin por parcela, del mismo color, en su
- *     centro (ver pin.ts). En la app de Google Maps los polígonos no tienen
- *     punto al que ir: su «Cómo llegar» no hace nada. El pin sí, pero solo si al
- *     tocarlo no hay un recinto debajo; por eso el recinto lleva un hueco
- *     redondo bajo el pin (o, si no cabe, el pin va justo fuera del borde).
+ * Dos carpetas, que My Maps convierte en capas en este mismo orden:
+ *  1. "Ubicaciones de Parcelas": un pin por parcela, del mismo color, en su
+ *     punto de etiqueta (siempre dentro del recinto). En la app de Google Maps
+ *     los polígonos no tienen punto al que ir: su «Cómo llegar» no hace nada.
+ *     El pin sí. Va primero porque, al tocar, gana la capa de más arriba: así
+ *     se abre la ficha del pin aunque esté encima de su parcela.
+ *  2. "Polígonos de Parcelas": un Placemark por parcela con su color y metadatos.
  *
  * La descripción de ambos es solo «Cómo llegar: <enlace>», que abre el punto
  * como lugar de Google Maps; los datos van en ExtendedData.
@@ -15,7 +15,6 @@
 import type { Position } from "geojson";
 import type { LoadedParcel, ParcelInfo } from "./types";
 import { DEFAULT_COLOR, kmlColor, normalizeColor } from "./colors";
-import { type Pin, pinPlacer, polygonsOf } from "./pin";
 
 const esc = (s: string) =>
   s
@@ -123,11 +122,9 @@ function extendedData(p: LoadedParcel): string {
     .join("")}</ExtendedData>`;
 }
 
-function polygonPlacemark(p: LoadedParcel, { hole }: Pin): string {
-  // El hueco bajo el pin, como un anillo interior más de su recinto.
-  const polys = polygonsOf(p.data.feature).map((rings, i) =>
-    hole?.recinto === i ? [...rings, hole.ring] : rings,
-  );
+function polygonPlacemark(p: LoadedParcel): string {
+  const g = p.data.feature.geometry;
+  const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
   const color = normalizeColor(p.color) ?? DEFAULT_COLOR;
   const geometry =
     polys.length === 1
@@ -144,8 +141,8 @@ function polygonPlacemark(p: LoadedParcel, { hole }: Pin): string {
   ].join("");
 }
 
-function pinPlacemark(p: LoadedParcel, { tip }: Pin): string {
-  const [lon, lat] = tip;
+function pinPlacemark(p: LoadedParcel): string {
+  const [lon, lat] = p.data.labelPoint;
   const color = normalizeColor(p.color) ?? DEFAULT_COLOR;
   return [
     `<Placemark>`,
@@ -165,9 +162,6 @@ export function buildKml(
   const colors = [
     ...new Set(parcels.map((p) => normalizeColor(p.color) ?? DEFAULT_COLOR)),
   ];
-  // Todos los recintos, para que ningún pin caiga sobre otra parcela.
-  const pinOf = pinPlacer(parcels.flatMap((p) => polygonsOf(p.data.feature)));
-  const pins = parcels.map((p) => pinOf(p.data.feature, p.data.labelPoint));
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<kml xmlns="http://www.opengis.net/kml/2.2">`,
@@ -175,11 +169,11 @@ export function buildKml(
     `<name>${esc(name)}</name>`,
     ...colors.map(polygonStyle),
     ...colors.map(pinStyle),
-    `<Folder><name>Polígonos de Parcelas</name>`,
-    ...parcels.map((p, i) => polygonPlacemark(p, pins[i])),
-    `</Folder>`,
     `<Folder><name>Ubicaciones de Parcelas</name>`,
-    ...parcels.map((p, i) => pinPlacemark(p, pins[i])),
+    ...parcels.map(pinPlacemark),
+    `</Folder>`,
+    `<Folder><name>Polígonos de Parcelas</name>`,
+    ...parcels.map(polygonPlacemark),
     `</Folder>`,
     `</Document>`,
     `</kml>`,
